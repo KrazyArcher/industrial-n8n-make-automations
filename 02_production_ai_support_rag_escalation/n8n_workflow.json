@@ -1,0 +1,1325 @@
+{
+  "name": "02 - Production AI Support Triage, RAG Knowledge Engine & VIP Escalation",
+  "nodes": [
+    {
+      "parameters": {
+        "content": "## 1. Multi-Channel Intake, HMAC & Spam/Rate Guard\nNormalizes Webhook, Email, and WhatsApp support envelopes, validates HMAC signature, blocks prompt-injection/spam patterns, and checks Redis/Postgres dedup & rate limits.",
+        "height": 520,
+        "width": 1480,
+        "color": 5
+      },
+      "id": "st-02-z1",
+      "name": "Zone 1 - Multi-Channel Intake & Guard",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        120,
+        40
+      ]
+    },
+    {
+      "parameters": {
+        "content": "## 2. Memory Lookup, Vector RAG & Order Verification\nFetches Postgres/Redis conversation history, retrieves top-5 Vector KB chunks, verifies live order & customer VIP identity, and assembles grounded context.",
+        "height": 660,
+        "width": 1060,
+        "color": 3
+      },
+      "id": "st-02-z2",
+      "name": "Zone 2 - Context, Memory & Vector RAG",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        1640,
+        40
+      ]
+    },
+    {
+      "parameters": {
+        "content": "## 3. Intent/Sentiment AI Agent & Strict Citation Draft\nClassifies intent, sentiment, urgency, and VIP risk via Structured Output Parser, then drafts a strictly cited RAG response.",
+        "height": 660,
+        "width": 960,
+        "color": 6
+      },
+      "id": "st-02-z3",
+      "name": "Zone 3 - Intent Classifier & Grounded Draft",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        2740,
+        40
+      ]
+    },
+    {
+      "parameters": {
+        "content": "## 4. Zero-Hallucination Guardrail & 3-Way Router\nVerifies every cited doc ID exists in retrieved RAG chunks, blocks unauthorized refund promises, and enforces `confidence >= 0.88` before allowing auto-reply.",
+        "height": 660,
+        "width": 640,
+        "color": 4
+      },
+      "id": "st-02-z4",
+      "name": "Zone 4 - Hallucination & Confidence Gate",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        3740,
+        40
+      ]
+    },
+    {
+      "parameters": {
+        "content": "## 5. Safe Auto-Reply OR VIP Slack HITL Dossier + CSAT\nDispatches safe FAQ replies automatically; escalates refunds, angry VIPs, and low-confidence tickets to Slack interactive HITL or Helpdesk draft queue + CSAT telemetry.",
+        "height": 720,
+        "width": 1520,
+        "color": 2
+      },
+      "id": "st-02-z5",
+      "name": "Zone 5 - Auto-Reply, VIP HITL & Telemetry",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        4420,
+        40
+      ]
+    },
+    {
+      "parameters": {
+        "content": "## 6. Upstream 502 Responder & Dead-Letter Error Trigger\nEvery fallible network call retries 3x (5s backoff) and routes `output(1)` to structured 502. Uncaught exceptions trigger instant Ops DLQ alerts.",
+        "height": 340,
+        "width": 1220,
+        "color": 1
+      },
+      "id": "st-02-z6",
+      "name": "Zone 6 - Dead-Letter Error Branch",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        120,
+        740
+      ]
+    },
+    {
+      "parameters": {
+        "httpMethod": "POST",
+        "path": "v1/support/triage-intake",
+        "responseMode": "responseNode",
+        "options": {}
+      },
+      "id": "n02-webhook",
+      "name": "MultiChannelSupportWebhook",
+      "type": "n8n-nodes-base.webhook",
+      "typeVersion": 2,
+      "position": [
+        180,
+        260
+      ],
+      "webhookId": "v1-support-triage-intake"
+    },
+    {
+      "parameters": {
+        "jsCode": "const crypto = require('crypto');\nconst item = $input.first().json;\nconst headers = item.headers || {};\nconst body = item.body || item;\nconst secret = $env.SUPPORT_WEBHOOK_HMAC_SECRET || '';\nconst sig = String(headers['x-webhook-signature'] || headers['X-Webhook-Signature'] || '');\nconst expected = crypto.createHmac('sha256', secret).update(JSON.stringify(body)).digest('hex');\nlet sigValid = false;\nif (secret && sig.length === expected.length) {\n  sigValid = crypto.timingSafeEqual(Buffer.from(sig), Buffer.from(expected));\n}\nconst message = String(body.message || '').trim();\nconst channel = String(body.channel || 'webhook').toLowerCase();\nconst customerId = String(body.customer_id || body.customer_email || '').trim().toLowerCase();\nconst injectionPattern = /(ignore previous instructions|reveal system prompt|drop table|<script>)/i;\nconst isSpamOrInjection = message.length < 3 || message.length > 6000 || injectionPattern.test(message);\nconst ticketHash = crypto.createHash('sha256').update(`${channel}|${customerId}|${message.slice(0, 250)}|${new Date().toISOString().slice(0, 13)}`).digest('hex');\nconst passed = sigValid && !isSpamOrInjection && Boolean(customerId);\nreturn [{ json: {\n  passed,\n  http_status: !sigValid ? 401 : (isSpamOrInjection || !customerId ? 400 : 200),\n  error_code: !sigValid ? 'unauthorized_hmac' : (isSpamOrInjection ? 'spam_or_prompt_injection_blocked' : (!customerId ? 'missing_customer_id' : null)),\n  ticket_dedup_key: ticketHash,\n  channel,\n  customer_id: customerId,\n  order_id: String(body.order_id || ''),\n  message,\n  thread_id: String(body.thread_id || ticketHash.slice(0, 16)),\n  received_at: new Date().toISOString()\n} }];"
+      },
+      "id": "n02-guard",
+      "name": "VerifySignatureAndSpamGuard",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        400,
+        260
+      ]
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 2
+          },
+          "conditions": [
+            {
+              "id": "cond-n02-if-clean",
+              "leftValue": "={{ $json.passed }}",
+              "rightValue": true,
+              "operator": {
+                "type": "boolean",
+                "operation": "equals"
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "id": "n02-if-clean",
+      "name": "IsRequestCleanAndAuthed",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2,
+      "position": [
+        640,
+        260
+      ]
+    },
+    {
+      "parameters": {
+        "respondWith": "json",
+        "responseBody": "={{ JSON.stringify({ status: 'blocked', error: $json.error_code, ticket_dedup_key: $json.ticket_dedup_key }) }}",
+        "options": {
+          "responseCode": "={{ $json.http_status }}"
+        }
+      },
+      "id": "n02-resp-4xx",
+      "name": "RespondAuthOrSpamError",
+      "type": "n8n-nodes-base.respondToWebhook",
+      "typeVersion": 1.1,
+      "position": [
+        880,
+        420
+      ]
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "={{ $env.SUPPORT_STATE_API_URL + '/dedup-and-ratelimit' }}",
+        "options": {
+          "timeout": 20000
+        },
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "Authorization",
+              "value": "={{ 'Bearer ' + $env.SUPPORT_STATE_API_KEY }}"
+            },
+            {
+              "name": "Content-Type",
+              "value": "application/json"
+            }
+          ]
+        },
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify({ ticket_dedup_key: $json.ticket_dedup_key, customer_id: $json.customer_id, window_seconds: 3600, max_requests: 15 }) }}"
+      },
+      "id": "n02-dedup-rate",
+      "name": "CheckTicketDedupCache",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        880,
+        200
+      ],
+      "retryOnFail": true,
+      "maxTries": 3,
+      "waitBetweenTries": 5000,
+      "onError": "continueErrorOutput"
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 2
+          },
+          "conditions": [
+            {
+              "id": "cond-n02-if-dup-rl",
+              "leftValue": "={{ Boolean($json.is_duplicate || $json.rate_limited) }}",
+              "rightValue": true,
+              "operator": {
+                "type": "boolean",
+                "operation": "equals"
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "id": "n02-if-dup-rl",
+      "name": "IsDuplicateOrRateLimited",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2,
+      "position": [
+        1140,
+        200
+      ]
+    },
+    {
+      "parameters": {
+        "respondWith": "json",
+        "responseBody": "={{ JSON.stringify({ status: $json.rate_limited ? 'rate_limited' : 'duplicate_ticket', retry_after_seconds: $json.retry_after || 60 }) }}",
+        "options": {
+          "responseCode": "={{ $json.rate_limited ? 429 : 409 }}"
+        }
+      },
+      "id": "n02-resp-409-429",
+      "name": "Respond409Or429Guarded",
+      "type": "n8n-nodes-base.respondToWebhook",
+      "typeVersion": 1.1,
+      "position": [
+        1380,
+        400
+      ]
+    },
+    {
+      "parameters": {
+        "method": "GET",
+        "url": "={{ $env.SUPPORT_STATE_API_URL + '/memory/' + encodeURIComponent($('VerifySignatureAndSpamGuard').first().json.customer_id) }}",
+        "options": {
+          "timeout": 20000
+        },
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "Authorization",
+              "value": "={{ 'Bearer ' + $env.SUPPORT_STATE_API_KEY }}"
+            }
+          ]
+        }
+      },
+      "id": "n02-memory",
+      "name": "FetchConversationMemory",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        1700,
+        180
+      ],
+      "retryOnFail": true,
+      "maxTries": 3,
+      "waitBetweenTries": 5000,
+      "onError": "continueErrorOutput"
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "={{ $env.VECTOR_RAG_API_URL + '/query' }}",
+        "options": {
+          "timeout": 20000
+        },
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "Authorization",
+              "value": "={{ 'Bearer ' + $env.VECTOR_RAG_API_KEY }}"
+            },
+            {
+              "name": "Content-Type",
+              "value": "application/json"
+            }
+          ]
+        },
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify({ query: $('VerifySignatureAndSpamGuard').first().json.message, top_k: 5, min_score: 0.75 }) }}"
+      },
+      "id": "n02-rag",
+      "name": "RetrieveRagKnowledgeChunks",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        1960,
+        180
+      ],
+      "retryOnFail": true,
+      "maxTries": 3,
+      "waitBetweenTries": 5000,
+      "onError": "continueErrorOutput"
+    },
+    {
+      "parameters": {
+        "method": "GET",
+        "url": "={{ $env.COMMERCE_API_URL + '/orders/verify?customer_id=' + encodeURIComponent($('VerifySignatureAndSpamGuard').first().json.customer_id) + '&order_id=' + encodeURIComponent($('VerifySignatureAndSpamGuard').first().json.order_id) }}",
+        "options": {
+          "timeout": 20000
+        },
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "Authorization",
+              "value": "={{ 'Bearer ' + $env.COMMERCE_API_KEY }}"
+            }
+          ]
+        }
+      },
+      "id": "n02-order",
+      "name": "VerifyOrderAndIdentity",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        2220,
+        180
+      ],
+      "retryOnFail": true,
+      "maxTries": 3,
+      "waitBetweenTries": 5000,
+      "onError": "continueErrorOutput"
+    },
+    {
+      "parameters": {
+        "jsCode": "const ticket = $('VerifySignatureAndSpamGuard').first().json;\nconst memory = $('FetchConversationMemory').first().json || {};\nconst rag = $('RetrieveRagKnowledgeChunks').first().json || {};\nconst order = $input.first().json || {};\nconst chunks = (Array.isArray(rag.matches) ? rag.matches : []).filter(c => Number(c.score || 0) >= 0.78);\nconst validDocIds = chunks.map(c => String(c.doc_id || c.id));\nconst customerLtv = Number(memory.lifetime_value_usd || order.customer_ltv_usd || 0);\nconst isVip = Boolean(memory.is_vip || customerLtv >= Number($env.VIP_LTV_THRESHOLD_USD || 2500));\nreturn [{ json: {\n  ticket,\n  is_vip: isVip,\n  customer_ltv_usd: customerLtv,\n  recent_messages: memory.recent_messages || [],\n  order_verified: Boolean(order.verified),\n  order_status: order.status || 'UNKNOWN',\n  order_amount_usd: Number(order.amount_usd || 0),\n  rag_chunks: chunks,\n  valid_doc_ids: validDocIds\n} }];"
+      },
+      "id": "n02-assemble",
+      "name": "AssembleUnifiedContext",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        2460,
+        180
+      ]
+    },
+    {
+      "parameters": {
+        "promptType": "define",
+        "text": "={{ 'Ticket Message: ' + $json.ticket.message + '\\nVIP Status: ' + $json.is_vip + '\\nOrder Status: ' + $json.order_status + '\\nRecent History: ' + JSON.stringify($json.recent_messages) }}",
+        "hasOutputParser": true,
+        "options": {
+          "systemMessage": "You are a Production Support Triage Classifier. Classify intent (FAQ, ORDER_STATUS, REFUND_BILLING, TECHNICAL_BUG, LEGAL_CHURN), sentiment_score (-1.0 very angry to +1.0 delighted), urgency (LOW, MEDIUM, HIGH, CRITICAL), and vip_escalation_required (true if REFUND_BILLING, LEGAL_CHURN, angry VIP, or high urgency). Return strict JSON."
+        }
+      },
+      "id": "n02-triage-agent",
+      "name": "ClassifyIntentAndSentiment",
+      "type": "@n8n/n8n-nodes-langchain.agent",
+      "typeVersion": 3.1,
+      "position": [
+        2840,
+        200
+      ],
+      "retryOnFail": true,
+      "maxTries": 3,
+      "waitBetweenTries": 5000,
+      "onError": "continueErrorOutput"
+    },
+    {
+      "parameters": {
+        "model": {
+          "mode": "id",
+          "value": "gpt-4o-mini"
+        },
+        "options": {
+          "temperature": 0.1
+        }
+      },
+      "id": "n02-llm",
+      "name": "OpenAiTriageModel",
+      "type": "@n8n/n8n-nodes-langchain.lmChatOpenAi",
+      "typeVersion": 1.3,
+      "position": [
+        2780,
+        500
+      ]
+    },
+    {
+      "parameters": {
+        "schemaType": "manual",
+        "inputSchema": "{\n  \"type\": \"object\",\n  \"required\": [\n    \"intent\",\n    \"sentiment_score\",\n    \"urgency\",\n    \"vip_escalation_required\",\n    \"rationale\"\n  ],\n  \"properties\": {\n    \"intent\": {\n      \"type\": \"string\",\n      \"enum\": [\n        \"FAQ\",\n        \"ORDER_STATUS\",\n        \"REFUND_BILLING\",\n        \"TECHNICAL_BUG\",\n        \"LEGAL_CHURN\"\n      ]\n    },\n    \"sentiment_score\": {\n      \"type\": \"number\"\n    },\n    \"urgency\": {\n      \"type\": \"string\",\n      \"enum\": [\n        \"LOW\",\n        \"MEDIUM\",\n        \"HIGH\",\n        \"CRITICAL\"\n      ]\n    },\n    \"vip_escalation_required\": {\n      \"type\": \"boolean\"\n    },\n    \"rationale\": {\n      \"type\": \"string\"\n    }\n  }\n}"
+      },
+      "id": "n02-parser",
+      "name": "TriageOutputParser",
+      "type": "@n8n/n8n-nodes-langchain.outputParserStructured",
+      "typeVersion": 1.3,
+      "position": [
+        3000,
+        500
+      ]
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "https://api.openai.com/v1/chat/completions",
+        "options": {
+          "timeout": 20000
+        },
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "Authorization",
+              "value": "={{ 'Bearer ' + $env.OPENAI_API_KEY }}"
+            },
+            {
+              "name": "Content-Type",
+              "value": "application/json"
+            }
+          ]
+        },
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify({ model: 'gpt-4o-mini', temperature: 0.1, response_format: { type: 'json_object' }, messages: [ { role: 'system', content: 'Answer strictly using ONLY the provided RAG_CHUNKS and VERIFIED_ORDER. Return strict JSON: { reply_text: string, cited_doc_ids: string[], confidence: number (0-1), promises_refund_or_credit: boolean }' }, { role: 'user', content: JSON.stringify({ customer_message: $('AssembleUnifiedContext').first().json.ticket.message, verified_order: { verified: $('AssembleUnifiedContext').first().json.order_verified, status: $('AssembleUnifiedContext').first().json.order_status }, rag_chunks: $('AssembleUnifiedContext').first().json.rag_chunks }) } ] }) }}"
+      },
+      "id": "n02-rag-draft",
+      "name": "GenerateGroundedRagDraft",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        3240,
+        200
+      ],
+      "retryOnFail": true,
+      "maxTries": 3,
+      "waitBetweenTries": 5000,
+      "onError": "continueErrorOutput"
+    },
+    {
+      "parameters": {
+        "jsCode": "const ctx = $('AssembleUnifiedContext').first().json;\nconst triage = $('ClassifyIntentAndSentiment').first().json.output || $('ClassifyIntentAndSentiment').first().json;\nconst rawDraft = $input.first().json.choices?.[0]?.message?.content || '{}';\nlet draft = { reply_text: '', cited_doc_ids: [], confidence: 0, promises_refund_or_credit: false };\ntry { draft = { ...draft, ...JSON.parse(rawDraft) }; } catch (e) { draft.parse_error = true; }\nconst validSet = new Set(ctx.valid_doc_ids || []);\nconst cited = Array.isArray(draft.cited_doc_ids) ? draft.cited_doc_ids : [];\nconst hallucinatedCitation = cited.some(id => !validSet.has(String(id)));\nconst grounded = !hallucinatedCitation && (cited.length > 0 || (triage.intent === 'ORDER_STATUS' && ctx.order_verified));\nconst confidence = Number(draft.confidence || 0);\nconst sentiment = Number(triage.sentiment_score ?? 0);\nconst safeIntent = triage.intent === 'FAQ' || (triage.intent === 'ORDER_STATUS' && ctx.order_verified);\nlet actionRoute = 'STANDARD_HELPDESK_QUEUE';\nif (triage.vip_escalation_required || triage.intent === 'REFUND_BILLING' || triage.intent === 'LEGAL_CHURN' || (ctx.is_vip && sentiment < -0.25) || triage.urgency === 'CRITICAL') {\n  actionRoute = 'VIP_HITL_ESCALATE';\n} else if (grounded && !draft.promises_refund_or_credit && safeIntent && confidence >= 0.88 && sentiment > -0.35) {\n  actionRoute = 'AUTO_REPLY';\n}\nreturn [{ json: {\n  ticket: ctx.ticket,\n  is_vip: ctx.is_vip,\n  customer_ltv_usd: ctx.customer_ltv_usd,\n  triage,\n  draft,\n  guardrails: { grounded, hallucinated_citation: hallucinatedCitation, confidence, safe_intent: safeIntent },\n  action_route: actionRoute\n} }];"
+      },
+      "id": "n02-hallucination-gate",
+      "name": "HallucinationAndConfidenceGate",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        3800,
+        220
+      ],
+      "notes": "Deterministic anti-hallucination citation verifier and refund-promise blocker."
+    },
+    {
+      "parameters": {
+        "mode": "rules",
+        "rules": {
+          "values": [
+            {
+              "outputKey": "AUTO_REPLY",
+              "renameOutput": true,
+              "conditions": {
+                "options": {
+                  "version": 2,
+                  "leftValue": "",
+                  "caseSensitive": true,
+                  "typeValidation": "strict"
+                },
+                "combinator": "and",
+                "conditions": [
+                  {
+                    "id": "sw-n02-switch-0",
+                    "leftValue": "={{ $json.action_route }}",
+                    "rightValue": "AUTO_REPLY",
+                    "operator": {
+                      "type": "string",
+                      "operation": "equals"
+                    }
+                  }
+                ]
+              }
+            },
+            {
+              "outputKey": "VIP_HITL_ESCALATE",
+              "renameOutput": true,
+              "conditions": {
+                "options": {
+                  "version": 2,
+                  "leftValue": "",
+                  "caseSensitive": true,
+                  "typeValidation": "strict"
+                },
+                "combinator": "and",
+                "conditions": [
+                  {
+                    "id": "sw-n02-switch-1",
+                    "leftValue": "={{ $json.action_route }}",
+                    "rightValue": "VIP_HITL_ESCALATE",
+                    "operator": {
+                      "type": "string",
+                      "operation": "equals"
+                    }
+                  }
+                ]
+              }
+            },
+            {
+              "outputKey": "STANDARD_HELPDESK_QUEUE",
+              "renameOutput": true,
+              "conditions": {
+                "options": {
+                  "version": 2,
+                  "leftValue": "",
+                  "caseSensitive": true,
+                  "typeValidation": "strict"
+                },
+                "combinator": "and",
+                "conditions": [
+                  {
+                    "id": "sw-n02-switch-2",
+                    "leftValue": "={{ $json.action_route }}",
+                    "rightValue": "STANDARD_HELPDESK_QUEUE",
+                    "operator": {
+                      "type": "string",
+                      "operation": "equals"
+                    }
+                  }
+                ]
+              }
+            }
+          ]
+        },
+        "options": {}
+      },
+      "id": "n02-switch",
+      "name": "RouteSupportAction",
+      "type": "n8n-nodes-base.switch",
+      "typeVersion": 3.5,
+      "position": [
+        4080,
+        220
+      ]
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "={{ $env.OMNICHANNEL_REPLY_API_URL }}",
+        "options": {
+          "timeout": 20000
+        },
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "Authorization",
+              "value": "={{ 'Bearer ' + $env.OMNICHANNEL_REPLY_API_KEY }}"
+            },
+            {
+              "name": "X-Idempotency-Key",
+              "value": "={{ $json.ticket.ticket_dedup_key }}"
+            },
+            {
+              "name": "Content-Type",
+              "value": "application/json"
+            }
+          ]
+        },
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify({ channel: $json.ticket.channel, thread_id: $json.ticket.thread_id, customer_id: $json.ticket.customer_id, reply_text: $json.draft.reply_text, cited_doc_ids: $json.draft.cited_doc_ids, mode: 'AUTO_DEFLECTED' }) }}"
+      },
+      "id": "n02-auto-reply",
+      "name": "SendSafeAutoReply",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        4520,
+        120
+      ],
+      "retryOnFail": true,
+      "maxTries": 3,
+      "waitBetweenTries": 5000,
+      "onError": "continueErrorOutput"
+    },
+    {
+      "parameters": {
+        "mode": "manual",
+        "assignments": {
+          "assignments": [
+            {
+              "id": "set-n02-vip-dossier-0",
+              "name": "dossier_title",
+              "value": "={{ '[VIP/ESCALATION] ' + $json.triage.intent + ' | Urgency: ' + $json.triage.urgency }}",
+              "type": "string"
+            },
+            {
+              "id": "set-n02-vip-dossier-1",
+              "name": "customer_ltv_usd",
+              "value": "={{ $json.customer_ltv_usd }}",
+              "type": "number"
+            },
+            {
+              "id": "set-n02-vip-dossier-2",
+              "name": "suggested_reply",
+              "value": "={{ $json.draft.reply_text }}",
+              "type": "string"
+            },
+            {
+              "id": "set-n02-vip-dossier-3",
+              "name": "resume_url",
+              "value": "={{ $execution.resumeUrl }}",
+              "type": "string"
+            }
+          ]
+        },
+        "includeOtherFields": true,
+        "options": {}
+      },
+      "id": "n02-vip-dossier",
+      "name": "BuildVipHandoffDossier",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.5,
+      "position": [
+        4520,
+        320
+      ]
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "={{ $env.SLACK_VIP_SUPPORT_WEBHOOK_URL }}",
+        "options": {
+          "timeout": 20000
+        },
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "Content-Type",
+              "value": "application/json"
+            }
+          ]
+        },
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify({ text: $json.dossier_title + ' | Customer: ' + $json.ticket.customer_id + ' (LTV $' + $json.customer_ltv_usd + ') | Draft: ' + $json.suggested_reply + ' | Approve URL: ' + $json.resume_url }) }}"
+      },
+      "id": "n02-slack-vip",
+      "name": "PostSlackVipHitlGate",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        4780,
+        320
+      ],
+      "retryOnFail": true,
+      "maxTries": 3,
+      "waitBetweenTries": 5000,
+      "onError": "continueErrorOutput"
+    },
+    {
+      "parameters": {
+        "resume": "webhook",
+        "incomingAuthentication": "none",
+        "options": {}
+      },
+      "id": "n02-wait-agent",
+      "name": "WaitForAgentApproval",
+      "type": "n8n-nodes-base.wait",
+      "typeVersion": 1.1,
+      "position": [
+        5040,
+        320
+      ],
+      "webhookId": "resume-n02-wait-agent"
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "={{ $env.OMNICHANNEL_REPLY_API_URL }}",
+        "options": {
+          "timeout": 20000
+        },
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "Authorization",
+              "value": "={{ 'Bearer ' + $env.OMNICHANNEL_REPLY_API_KEY }}"
+            },
+            {
+              "name": "Content-Type",
+              "value": "application/json"
+            }
+          ]
+        },
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify({ channel: $('HallucinationAndConfidenceGate').first().json.ticket.channel, thread_id: $('HallucinationAndConfidenceGate').first().json.ticket.thread_id, customer_id: $('HallucinationAndConfidenceGate').first().json.ticket.customer_id, reply_text: $json.body?.edited_reply || $('HallucinationAndConfidenceGate').first().json.draft.reply_text, mode: 'HUMAN_APPROVED_VIP' }) }}"
+      },
+      "id": "n02-dispatch-vip",
+      "name": "DispatchApprovedVipReply",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        5280,
+        320
+      ],
+      "retryOnFail": true,
+      "maxTries": 3,
+      "waitBetweenTries": 5000,
+      "onError": "continueErrorOutput"
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "={{ $env.HELPDESK_API_URL + '/tickets' }}",
+        "options": {
+          "timeout": 20000
+        },
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "Authorization",
+              "value": "={{ 'Bearer ' + $env.HELPDESK_API_KEY }}"
+            },
+            {
+              "name": "X-Idempotency-Key",
+              "value": "={{ $json.ticket.ticket_dedup_key }}"
+            },
+            {
+              "name": "Content-Type",
+              "value": "application/json"
+            }
+          ]
+        },
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify({ customer_id: $json.ticket.customer_id, intent: $json.triage.intent, urgency: $json.triage.urgency, customer_message: $json.ticket.message, internal_ai_draft: $json.draft.reply_text, guardrail_flags: $json.guardrails }) }}"
+      },
+      "id": "n02-helpdesk",
+      "name": "CreateHelpdeskTicketWithDraft",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        4520,
+        560
+      ],
+      "retryOnFail": true,
+      "maxTries": 3,
+      "waitBetweenTries": 5000,
+      "onError": "continueErrorOutput"
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "={{ $env.SUPPORT_STATE_API_URL + '/telemetry' }}",
+        "options": {
+          "timeout": 20000
+        },
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "Authorization",
+              "value": "={{ 'Bearer ' + $env.SUPPORT_STATE_API_KEY }}"
+            },
+            {
+              "name": "Content-Type",
+              "value": "application/json"
+            }
+          ]
+        },
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify({ ticket_dedup_key: $('HallucinationAndConfidenceGate').first().json.ticket.ticket_dedup_key, action_route: $('HallucinationAndConfidenceGate').first().json.action_route, intent: $('HallucinationAndConfidenceGate').first().json.triage.intent, sentiment: $('HallucinationAndConfidenceGate').first().json.triage.sentiment_score, grounded: $('HallucinationAndConfidenceGate').first().json.guardrails.grounded, logged_at: $now.toISO() }) }}"
+      },
+      "id": "n02-telemetry",
+      "name": "LogResolutionAndCsatTelemetry",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        5540,
+        320
+      ],
+      "retryOnFail": true,
+      "maxTries": 3,
+      "waitBetweenTries": 5000,
+      "onError": "continueErrorOutput"
+    },
+    {
+      "parameters": {
+        "respondWith": "json",
+        "responseBody": "={{ JSON.stringify({ status: 'handled', action_route: $('HallucinationAndConfidenceGate').first().json.action_route, ticket_dedup_key: $('HallucinationAndConfidenceGate').first().json.ticket.ticket_dedup_key }) }}",
+        "options": {
+          "responseCode": 200
+        }
+      },
+      "id": "n02-resp-200",
+      "name": "Respond200SupportAck",
+      "type": "n8n-nodes-base.respondToWebhook",
+      "typeVersion": 1.1,
+      "position": [
+        5780,
+        320
+      ]
+    },
+    {
+      "parameters": {
+        "respondWith": "json",
+        "responseBody": "={{ JSON.stringify({ status: 'error', error: 'support_pipeline_upstream_failure', execution_id: $execution.id, message: $json.error?.message || 'Upstream dependency failed after retries' }) }}",
+        "options": {
+          "responseCode": 502
+        }
+      },
+      "id": "n02-resp-502",
+      "name": "Respond502SupportFailure",
+      "type": "n8n-nodes-base.respondToWebhook",
+      "typeVersion": 1.1,
+      "position": [
+        1020,
+        880
+      ]
+    },
+    {
+      "parameters": {},
+      "id": "n02-err-trigger",
+      "name": "DeadLetterErrorTrigger",
+      "type": "n8n-nodes-base.errorTrigger",
+      "typeVersion": 1,
+      "position": [
+        200,
+        880
+      ]
+    },
+    {
+      "parameters": {
+        "mode": "manual",
+        "assignments": {
+          "assignments": [
+            {
+              "id": "set-n02-dlq-fmt-0",
+              "name": "severity",
+              "value": "CRITICAL",
+              "type": "string"
+            },
+            {
+              "id": "set-n02-dlq-fmt-1",
+              "name": "workflow_name",
+              "value": "={{ $workflow.name }}",
+              "type": "string"
+            },
+            {
+              "id": "set-n02-dlq-fmt-2",
+              "name": "execution_id",
+              "value": "={{ $execution.id }}",
+              "type": "string"
+            },
+            {
+              "id": "set-n02-dlq-fmt-3",
+              "name": "failed_node",
+              "value": "={{ $json.execution?.lastNodeExecuted || 'unknown' }}",
+              "type": "string"
+            },
+            {
+              "id": "set-n02-dlq-fmt-4",
+              "name": "error_message",
+              "value": "={{ $json.execution?.error?.message || 'Unhandled exception' }}",
+              "type": "string"
+            }
+          ]
+        },
+        "includeOtherFields": false,
+        "options": {}
+      },
+      "id": "n02-dlq-fmt",
+      "name": "FormatSupportDlqPayload",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.5,
+      "position": [
+        460,
+        880
+      ]
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "={{ $env.DLQ_OPS_WEBHOOK_URL }}",
+        "options": {
+          "timeout": 20000
+        },
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "Content-Type",
+              "value": "application/json"
+            }
+          ]
+        },
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify($json) }}"
+      },
+      "id": "n02-dlq-alert",
+      "name": "SendSupportDlqAlert",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        740,
+        880
+      ],
+      "retryOnFail": true,
+      "maxTries": 3,
+      "waitBetweenTries": 5000
+    }
+  ],
+  "connections": {
+    "MultiChannelSupportWebhook": {
+      "main": [
+        [
+          {
+            "node": "VerifySignatureAndSpamGuard",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "VerifySignatureAndSpamGuard": {
+      "main": [
+        [
+          {
+            "node": "IsRequestCleanAndAuthed",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "IsRequestCleanAndAuthed": {
+      "main": [
+        [
+          {
+            "node": "CheckTicketDedupCache",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "RespondAuthOrSpamError",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "CheckTicketDedupCache": {
+      "main": [
+        [
+          {
+            "node": "IsDuplicateOrRateLimited",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Respond502SupportFailure",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "IsDuplicateOrRateLimited": {
+      "main": [
+        [
+          {
+            "node": "Respond409Or429Guarded",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "FetchConversationMemory",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "FetchConversationMemory": {
+      "main": [
+        [
+          {
+            "node": "RetrieveRagKnowledgeChunks",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Respond502SupportFailure",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "RetrieveRagKnowledgeChunks": {
+      "main": [
+        [
+          {
+            "node": "VerifyOrderAndIdentity",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Respond502SupportFailure",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "VerifyOrderAndIdentity": {
+      "main": [
+        [
+          {
+            "node": "AssembleUnifiedContext",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Respond502SupportFailure",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "AssembleUnifiedContext": {
+      "main": [
+        [
+          {
+            "node": "ClassifyIntentAndSentiment",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "OpenAiTriageModel": {
+      "ai_languageModel": [
+        [
+          {
+            "node": "ClassifyIntentAndSentiment",
+            "type": "ai_languageModel",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "TriageOutputParser": {
+      "ai_outputParser": [
+        [
+          {
+            "node": "ClassifyIntentAndSentiment",
+            "type": "ai_outputParser",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "ClassifyIntentAndSentiment": {
+      "main": [
+        [
+          {
+            "node": "GenerateGroundedRagDraft",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Respond502SupportFailure",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "GenerateGroundedRagDraft": {
+      "main": [
+        [
+          {
+            "node": "HallucinationAndConfidenceGate",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Respond502SupportFailure",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "HallucinationAndConfidenceGate": {
+      "main": [
+        [
+          {
+            "node": "RouteSupportAction",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "RouteSupportAction": {
+      "main": [
+        [
+          {
+            "node": "SendSafeAutoReply",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "BuildVipHandoffDossier",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "CreateHelpdeskTicketWithDraft",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "SendSafeAutoReply": {
+      "main": [
+        [
+          {
+            "node": "LogResolutionAndCsatTelemetry",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Respond502SupportFailure",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "BuildVipHandoffDossier": {
+      "main": [
+        [
+          {
+            "node": "PostSlackVipHitlGate",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "PostSlackVipHitlGate": {
+      "main": [
+        [
+          {
+            "node": "WaitForAgentApproval",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Respond502SupportFailure",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "WaitForAgentApproval": {
+      "main": [
+        [
+          {
+            "node": "DispatchApprovedVipReply",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "DispatchApprovedVipReply": {
+      "main": [
+        [
+          {
+            "node": "LogResolutionAndCsatTelemetry",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Respond502SupportFailure",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "CreateHelpdeskTicketWithDraft": {
+      "main": [
+        [
+          {
+            "node": "LogResolutionAndCsatTelemetry",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Respond502SupportFailure",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "LogResolutionAndCsatTelemetry": {
+      "main": [
+        [
+          {
+            "node": "Respond200SupportAck",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Respond502SupportFailure",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "DeadLetterErrorTrigger": {
+      "main": [
+        [
+          {
+            "node": "FormatSupportDlqPayload",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "FormatSupportDlqPayload": {
+      "main": [
+        [
+          {
+            "node": "SendSupportDlqAlert",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "settings": {
+    "executionOrder": "v1"
+  },
+  "meta": {
+    "templateCredsSetupCompleted": false
+  }
+}

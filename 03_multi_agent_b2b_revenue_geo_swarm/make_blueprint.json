@@ -1,0 +1,681 @@
+{
+  "name": "03 - Multi-Agent B2B Account Intelligence & SEO/GEO Proposal Swarm",
+  "flow": [
+    {
+      "id": 1,
+      "module": "gateway:CustomWebHook",
+      "version": 1,
+      "parameters": {
+        "hook": 0,
+        "maxResults": 1
+      },
+      "mapper": {},
+      "metadata": {
+        "designer": {
+          "x": 0,
+          "y": 0
+        },
+        "notes": "CRM/Form trigger for B2B account intelligence & SEO/GEO proposal swarm."
+      }
+    },
+    {
+      "id": 2,
+      "module": "builtin:BasicRouter",
+      "version": 1,
+      "mapper": null,
+      "metadata": {
+        "designer": {
+          "x": 300,
+          "y": 0
+        }
+      },
+      "routes": [
+        {
+          "flow": [
+            {
+              "id": 3,
+              "module": "gateway:WebhookRespond",
+              "version": 1,
+              "parameters": {},
+              "filter": {
+                "name": "Unauthorized Signature",
+                "conditions": [
+                  [
+                    {
+                      "a": "{{1.headers.`x-webhook-signature`}}",
+                      "b": "{{$env.REVOPS_WEBHOOK_HMAC_SECRET}}",
+                      "o": "text:notequal"
+                    }
+                  ]
+                ]
+              },
+              "mapper": {
+                "status": "401",
+                "body": "{\"status\":\"rejected\",\"error\":\"unauthorized_hmac\"}"
+              },
+              "metadata": {
+                "designer": {
+                  "x": 600,
+                  "y": 240
+                }
+              }
+            }
+          ]
+        },
+        {
+          "flow": [
+            {
+              "id": 4,
+              "module": "util:SetVariables",
+              "version": 1,
+              "parameters": {},
+              "filter": {
+                "name": "Authorized Account Intake",
+                "conditions": [
+                  [
+                    {
+                      "a": "{{1.headers.`x-webhook-signature`}}",
+                      "b": "{{$env.REVOPS_WEBHOOK_HMAC_SECRET}}",
+                      "o": "text:equal"
+                    }
+                  ]
+                ]
+              },
+              "mapper": {
+                "scope": "roundtrip",
+                "variables": [
+                  {
+                    "name": "root_domain",
+                    "value": "{{replace(lower(trim(1.domain)); '/^https?:\\/\\/(www\\.)?/'; '')}}"
+                  },
+                  {
+                    "name": "account_dedup_key",
+                    "value": "{{sha256(lower(trim(1.domain)) + '|' + formatDate(now; 'YYYY-WW'))}}"
+                  }
+                ]
+              },
+              "metadata": {
+                "designer": {
+                  "x": 600,
+                  "y": -100
+                }
+              }
+            },
+            {
+              "id": 5,
+              "module": "datastore:SearchRecords",
+              "version": 1,
+              "parameters": {
+                "datastore": 0
+              },
+              "mapper": {
+                "key": "{{4.account_dedup_key}}"
+              },
+              "metadata": {
+                "designer": {
+                  "x": 900,
+                  "y": -100
+                }
+              },
+              "onerror": [
+                {
+                  "id": 6,
+                  "module": "builtin:Resume",
+                  "version": 1,
+                  "parameters": {},
+                  "mapper": {
+                    "key": null
+                  },
+                  "metadata": {
+                    "designer": {
+                      "x": 900,
+                      "y": 80
+                    }
+                  }
+                }
+              ]
+            },
+            {
+              "id": 7,
+              "module": "builtin:BasicRouter",
+              "version": 1,
+              "mapper": null,
+              "metadata": {
+                "designer": {
+                  "x": 1200,
+                  "y": -100
+                }
+              },
+              "routes": [
+                {
+                  "flow": [
+                    {
+                      "id": 8,
+                      "module": "gateway:WebhookRespond",
+                      "version": 1,
+                      "parameters": {},
+                      "filter": {
+                        "name": "7-Day Cooldown Active",
+                        "conditions": [
+                          [
+                            {
+                              "a": "{{5.key}}",
+                              "o": "exist"
+                            }
+                          ]
+                        ]
+                      },
+                      "mapper": {
+                        "status": "409",
+                        "body": "{\"status\":\"cooldown_active\",\"domain\":\"{{4.root_domain}}\"}"
+                      },
+                      "metadata": {
+                        "designer": {
+                          "x": 1500,
+                          "y": 140
+                        }
+                      }
+                    }
+                  ]
+                },
+                {
+                  "flow": [
+                    {
+                      "id": 9,
+                      "module": "http:ActionSendData",
+                      "version": 3,
+                      "parameters": {
+                        "handleErrors": true
+                      },
+                      "filter": {
+                        "name": "Run Apify Reckon Suite",
+                        "conditions": [
+                          [
+                            {
+                              "a": "{{5.key}}",
+                              "o": "notexist"
+                            }
+                          ]
+                        ]
+                      },
+                      "mapper": {
+                        "url": "https://api.apify.com/v2/acts/krazyarcher~reckon-all-in-one-suite/run-sync-get-dataset-items",
+                        "method": "post",
+                        "headers": [
+                          {
+                            "name": "Authorization",
+                            "value": "Bearer {{$env.APIFY_TOKEN}}"
+                          },
+                          {
+                            "name": "Content-Type",
+                            "value": "application/json"
+                          }
+                        ],
+                        "bodyType": "raw",
+                        "contentType": "application/json",
+                        "data": "{\"urls\":[\"https://{{4.root_domain}}\"],\"businessType\":\"{{1.business_type}}\"}"
+                      },
+                      "metadata": {
+                        "designer": {
+                          "x": 1500,
+                          "y": -160
+                        }
+                      },
+                      "onerror": [
+                        {
+                          "id": 10,
+                          "module": "builtin:Break",
+                          "version": 1,
+                          "parameters": {
+                            "maxAttempts": 3,
+                            "interval": 20
+                          },
+                          "mapper": {},
+                          "metadata": {
+                            "designer": {
+                              "x": 1500,
+                              "y": 40
+                            }
+                          }
+                        }
+                      ]
+                    },
+                    {
+                      "id": 11,
+                      "module": "http:ActionSendData",
+                      "version": 3,
+                      "parameters": {
+                        "handleErrors": true
+                      },
+                      "mapper": {
+                        "url": "https://api.apify.com/v2/acts/krazyarcher~reckonseo-auditor/run-sync-get-dataset-items",
+                        "method": "post",
+                        "headers": [
+                          {
+                            "name": "Authorization",
+                            "value": "Bearer {{$env.APIFY_TOKEN}}"
+                          },
+                          {
+                            "name": "Content-Type",
+                            "value": "application/json"
+                          }
+                        ],
+                        "bodyType": "raw",
+                        "contentType": "application/json",
+                        "data": "{\"urls\":[\"https://{{4.root_domain}}\"],\"maxPagesPerSite\":8}"
+                      },
+                      "metadata": {
+                        "designer": {
+                          "x": 1800,
+                          "y": -160
+                        }
+                      },
+                      "onerror": [
+                        {
+                          "id": 12,
+                          "module": "builtin:Break",
+                          "version": 1,
+                          "parameters": {
+                            "maxAttempts": 3,
+                            "interval": 20
+                          },
+                          "mapper": {},
+                          "metadata": {
+                            "designer": {
+                              "x": 1800,
+                              "y": 40
+                            }
+                          }
+                        }
+                      ]
+                    },
+                    {
+                      "id": 13,
+                      "module": "http:ActionSendData",
+                      "version": 3,
+                      "parameters": {
+                        "handleErrors": true
+                      },
+                      "mapper": {
+                        "url": "https://api.apify.com/v2/acts/krazyarcher~reckongeo-generator/run-sync-get-dataset-items",
+                        "method": "post",
+                        "headers": [
+                          {
+                            "name": "Authorization",
+                            "value": "Bearer {{$env.APIFY_TOKEN}}"
+                          },
+                          {
+                            "name": "Content-Type",
+                            "value": "application/json"
+                          }
+                        ],
+                        "bodyType": "raw",
+                        "contentType": "application/json",
+                        "data": "{\"urls\":[\"https://{{4.root_domain}}\"],\"businessType\":\"{{1.business_type}}\"}"
+                      },
+                      "metadata": {
+                        "designer": {
+                          "x": 2100,
+                          "y": -160
+                        }
+                      },
+                      "onerror": [
+                        {
+                          "id": 14,
+                          "module": "builtin:Break",
+                          "version": 1,
+                          "parameters": {
+                            "maxAttempts": 3,
+                            "interval": 20
+                          },
+                          "mapper": {},
+                          "metadata": {
+                            "designer": {
+                              "x": 2100,
+                              "y": 40
+                            }
+                          }
+                        }
+                      ]
+                    },
+                    {
+                      "id": 15,
+                      "module": "http:ActionSendData",
+                      "version": 3,
+                      "parameters": {
+                        "handleErrors": true
+                      },
+                      "mapper": {
+                        "url": "{{$env.ENRICHMENT_SIGNALS_API_URL}}/company?domain={{4.root_domain}}",
+                        "method": "get",
+                        "headers": [
+                          {
+                            "name": "Authorization",
+                            "value": "Bearer {{$env.ENRICHMENT_SIGNALS_API_KEY}}"
+                          }
+                        ]
+                      },
+                      "metadata": {
+                        "designer": {
+                          "x": 2400,
+                          "y": -160
+                        }
+                      },
+                      "onerror": [
+                        {
+                          "id": 16,
+                          "module": "builtin:Resume",
+                          "version": 1,
+                          "parameters": {},
+                          "mapper": {
+                            "tech_stack": [],
+                            "recent_news": []
+                          },
+                          "metadata": {
+                            "designer": {
+                              "x": 2400,
+                              "y": 40
+                            }
+                          }
+                        }
+                      ]
+                    },
+                    {
+                      "id": 17,
+                      "module": "http:ActionSendData",
+                      "version": 3,
+                      "parameters": {
+                        "handleErrors": true
+                      },
+                      "mapper": {
+                        "url": "https://api.openai.com/v1/chat/completions",
+                        "method": "post",
+                        "headers": [
+                          {
+                            "name": "Authorization",
+                            "value": "Bearer {{$env.OPENAI_API_KEY}}"
+                          },
+                          {
+                            "name": "Content-Type",
+                            "value": "application/json"
+                          }
+                        ],
+                        "bodyType": "raw",
+                        "contentType": "application/json",
+                        "data": "{\"model\":\"gpt-4o-mini\",\"response_format\":{\"type\":\"json_object\"},\"messages\":[{\"role\":\"system\",\"content\":\"Build Theory of the Account, quantify SEO/GEO monthly revenue leak USD, and draft executive_brief_md + 3 outreach messages (cold_email, linkedin_dm, loom_script) with confidence 0-1.\"},{\"role\":\"user\",\"content\":\"Domain: {{4.root_domain}} | Suite: {{9.data}} | SEO: {{11.data}} | GEO: {{13.data}} | Tech: {{15.data}}\"}]}"
+                      },
+                      "metadata": {
+                        "designer": {
+                          "x": 2700,
+                          "y": -160
+                        }
+                      },
+                      "onerror": [
+                        {
+                          "id": 18,
+                          "module": "http:ActionSendData",
+                          "version": 3,
+                          "parameters": {},
+                          "mapper": {
+                            "url": "{{$env.DLQ_OPS_WEBHOOK_URL}}",
+                            "method": "post",
+                            "bodyType": "raw",
+                            "contentType": "application/json",
+                            "data": "{\"severity\":\"CRITICAL\",\"scenario\":\"03_b2b_revenue_geo_swarm\",\"domain\":\"{{4.root_domain}}\"}"
+                          },
+                          "metadata": {
+                            "designer": {
+                              "x": 2700,
+                              "y": 40
+                            }
+                          }
+                        },
+                        {
+                          "id": 19,
+                          "module": "builtin:Break",
+                          "version": 1,
+                          "parameters": {
+                            "maxAttempts": 3,
+                            "interval": 30
+                          },
+                          "mapper": {},
+                          "metadata": {
+                            "designer": {
+                              "x": 2700,
+                              "y": 200
+                            }
+                          }
+                        }
+                      ]
+                    },
+                    {
+                      "id": 20,
+                      "module": "json:ParseJSON",
+                      "version": 1,
+                      "parameters": {},
+                      "mapper": {
+                        "json": "{{17.data.choices[1].message.content}}"
+                      },
+                      "metadata": {
+                        "designer": {
+                          "x": 3000,
+                          "y": -160
+                        }
+                      }
+                    },
+                    {
+                      "id": 21,
+                      "module": "builtin:BasicRouter",
+                      "version": 1,
+                      "mapper": null,
+                      "metadata": {
+                        "designer": {
+                          "x": 3300,
+                          "y": -160
+                        }
+                      },
+                      "routes": [
+                        {
+                          "flow": [
+                            {
+                              "id": 22,
+                              "module": "http:ActionSendData",
+                              "version": 3,
+                              "parameters": {},
+                              "filter": {
+                                "name": "High-Value Account -> Slack 1-Click HITL",
+                                "conditions": [
+                                  [
+                                    {
+                                      "a": "{{20.estimated_monthly_leak_usd}}",
+                                      "b": "2500",
+                                      "o": "number:greaterOrEqual"
+                                    },
+                                    {
+                                      "a": "{{20.confidence}}",
+                                      "b": "0.85",
+                                      "o": "number:greaterOrEqual"
+                                    }
+                                  ]
+                                ]
+                              },
+                              "mapper": {
+                                "url": "{{$env.SLACK_REVOPS_HITL_WEBHOOK_URL}}",
+                                "method": "post",
+                                "bodyType": "raw",
+                                "contentType": "application/json",
+                                "data": "{\"text\":\"1-Click Approval | {{4.root_domain}} | Est Leak: ${{20.estimated_monthly_leak_usd}}/mo | Theory: {{20.theory_of_account}}\"}"
+                              },
+                              "metadata": {
+                                "designer": {
+                                  "x": 3600,
+                                  "y": -280
+                                }
+                              }
+                            },
+                            {
+                              "id": 23,
+                              "module": "http:ActionSendData",
+                              "version": 3,
+                              "parameters": {},
+                              "mapper": {
+                                "url": "{{$env.CRM_API_BASE_URL}}/deals/upsert",
+                                "method": "post",
+                                "headers": [
+                                  {
+                                    "name": "Authorization",
+                                    "value": "Bearer {{$env.CRM_API_KEY}}"
+                                  },
+                                  {
+                                    "name": "X-Idempotency-Key",
+                                    "value": "{{4.account_dedup_key}}"
+                                  }
+                                ],
+                                "bodyType": "raw",
+                                "contentType": "application/json",
+                                "data": "{\"domain\":\"{{4.root_domain}}\",\"leak_usd\":{{20.estimated_monthly_leak_usd}},\"status\":\"PENDING_REP_HITL\"}"
+                              },
+                              "metadata": {
+                                "designer": {
+                                  "x": 3900,
+                                  "y": -280
+                                }
+                              }
+                            },
+                            {
+                              "id": 24,
+                              "module": "datastore:AddRecord",
+                              "version": 1,
+                              "parameters": {
+                                "datastore": 0
+                              },
+                              "mapper": {
+                                "key": "{{4.account_dedup_key}}",
+                                "domain": "{{4.root_domain}}"
+                              },
+                              "metadata": {
+                                "designer": {
+                                  "x": 4200,
+                                  "y": -280
+                                }
+                              },
+                              "onerror": [
+                                {
+                                  "id": 25,
+                                  "module": "builtin:Ignore",
+                                  "version": 1,
+                                  "parameters": {},
+                                  "mapper": {},
+                                  "metadata": {
+                                    "designer": {
+                                      "x": 4200,
+                                      "y": -120
+                                    }
+                                  }
+                                }
+                              ]
+                            },
+                            {
+                              "id": 26,
+                              "module": "gateway:WebhookRespond",
+                              "version": 1,
+                              "parameters": {},
+                              "mapper": {
+                                "status": "200",
+                                "body": "{\"status\":\"hitl_deal_card_dispatched\",\"domain\":\"{{4.root_domain}}\"}"
+                              },
+                              "metadata": {
+                                "designer": {
+                                  "x": 4500,
+                                  "y": -280
+                                }
+                              }
+                            }
+                          ]
+                        },
+                        {
+                          "flow": [
+                            {
+                              "id": 27,
+                              "module": "http:ActionSendData",
+                              "version": 3,
+                              "parameters": {},
+                              "filter": {
+                                "name": "Standard Account -> CRM Nurture Log",
+                                "conditions": [
+                                  [
+                                    {
+                                      "a": "{{20.estimated_monthly_leak_usd}}",
+                                      "b": "2500",
+                                      "o": "number:less"
+                                    }
+                                  ]
+                                ]
+                              },
+                              "mapper": {
+                                "url": "{{$env.CRM_API_BASE_URL}}/accounts/research-log",
+                                "method": "post",
+                                "headers": [
+                                  {
+                                    "name": "Authorization",
+                                    "value": "Bearer {{$env.CRM_API_KEY}}"
+                                  }
+                                ],
+                                "bodyType": "raw",
+                                "contentType": "application/json",
+                                "data": "{\"domain\":\"{{4.root_domain}}\",\"status\":\"NURTURE_ONLY\"}"
+                              },
+                              "metadata": {
+                                "designer": {
+                                  "x": 3600,
+                                  "y": 120
+                                }
+                              }
+                            },
+                            {
+                              "id": 28,
+                              "module": "gateway:WebhookRespond",
+                              "version": 1,
+                              "parameters": {},
+                              "mapper": {
+                                "status": "200",
+                                "body": "{\"status\":\"logged_nurture_only\",\"domain\":\"{{4.root_domain}}\"}"
+                              },
+                              "metadata": {
+                                "designer": {
+                                  "x": 3900,
+                                  "y": 120
+                                }
+                              }
+                            }
+                          ]
+                        }
+                      ]
+                    }
+                  ]
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    }
+  ],
+  "metadata": {
+    "instant": true,
+    "version": 1,
+    "scenario": {
+      "roundtrips": 1,
+      "maxErrors": 3,
+      "autoCommit": true,
+      "autoCommitTriggerLast": true,
+      "sequential": false,
+      "confidential": false,
+      "dataloss": false,
+      "dlq": true
+    },
+    "designer": {
+      "orphans": []
+    }
+  }
+}

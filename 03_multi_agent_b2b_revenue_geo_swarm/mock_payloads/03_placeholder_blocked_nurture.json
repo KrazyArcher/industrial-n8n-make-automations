@@ -1,0 +1,16 @@
+{
+  "company_name": "Harbor Dental Partners",
+  "domain": "harbor-dental-demo.example",
+  "business_type": "Dentist",
+  "contact_name": "Dr. Hannah Lin",
+  "contact_email": "hannah@harbor-dental-demo.example",
+  "crm_account_id": "hs_acct_90419",
+  "simulated_swarm": {
+    "seo_score": 48,
+    "geo_score": 20,
+    "critical_issues": 5,
+    "confidence": 0.9,
+    "has_placeholder": true
+  },
+  "expected_route": "NURTURE_CRM_ONLY"
+}

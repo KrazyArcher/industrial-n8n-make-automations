@@ -1,0 +1,16 @@
+{
+  "company_name": "Meridian HVAC & Mechanical Group",
+  "domain": "https://www.meridian-hvac-demo.example/services",
+  "business_type": "HVACBusiness",
+  "contact_name": "David Caldwell",
+  "contact_email": "david@meridian-hvac-demo.example",
+  "crm_account_id": "hs_acct_90412",
+  "simulated_swarm": {
+    "seo_score": 52,
+    "geo_score": 25,
+    "critical_issues": 6,
+    "confidence": 0.92,
+    "has_placeholder": false
+  },
+  "expected_route": "VIP_HITL_SLACK"
+}

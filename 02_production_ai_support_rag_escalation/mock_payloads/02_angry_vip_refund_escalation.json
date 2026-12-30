@@ -1,0 +1,24 @@
+{
+  "channel": "email",
+  "customer_id": "vp.ops@enterprise-client.example",
+  "order_id": "ORD-88291",
+  "thread_id": "thr_9902",
+  "message": "Our enterprise shipment arrived damaged twice this month. We need an immediate full refund or we are canceling our annual plan.",
+  "simulated_context": {
+    "is_vip": true,
+    "order_verified": true,
+    "valid_doc_ids": [
+      "kb_refund_policy_02"
+    ],
+    "intent": "REFUND_BILLING",
+    "sentiment_score": -0.85,
+    "urgency": "CRITICAL",
+    "vip_escalation_required": true,
+    "cited_doc_ids": [
+      "kb_refund_policy_02"
+    ],
+    "confidence": 0.91,
+    "promises_refund_or_credit": false
+  },
+  "expected_route": "VIP_HITL_ESCALATE"
+}

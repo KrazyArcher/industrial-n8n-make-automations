@@ -1,0 +1,136 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1280 720" width="1280" height="720" role="img" aria-label="Production AI Support Triage, RAG Knowledge Engine &amp; VIP Escalation">
+  <defs>
+    <linearGradient id="bgGrad" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0%" stop-color="#050814"/>
+      <stop offset="50%" stop-color="#0B1120"/>
+      <stop offset="100%" stop-color="#0F172A"/>
+    </linearGradient>
+    <pattern id="grid" width="32" height="32" patternUnits="userSpaceOnUse">
+      <path d="M 32 0 L 0 0 0 32" fill="none" stroke="#1E293B" stroke-width="0.6" stroke-opacity="0.45"/>
+    </pattern>
+    <marker id="arrow" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+      <path d="M 0 1 L 10 5 L 0 9 z" fill="#38BDF8"/>
+    </marker>
+  </defs>
+
+  <rect width="1280" height="720" fill="url(#bgGrad)"/>
+  <rect width="1280" height="720" fill="url(#grid)"/>
+
+  <!-- Header Band -->
+  <rect x="40" y="28" width="1200" height="84" rx="14" fill="#0F172A" stroke="#1E293B" stroke-width="1.5"/>
+  <rect x="60" y="42" width="290" height="22" rx="11" fill="#38BDF8" fill-opacity="0.14" stroke="#38BDF8" stroke-opacity="0.45"/>
+  <text x="74" y="57" fill="#38BDF8" font-family="JetBrains Mono, Consolas, monospace" font-size="11" font-weight="700">SYSTEM 02 · PRODUCTION AI SUPPORT &amp; RAG</text>
+  <text x="60" y="84" fill="#F8FAFC" font-family="Inter, Segoe UI, sans-serif" font-size="22" font-weight="700">Production AI Support Triage, RAG Knowledge Engine &amp; VIP Escalation</text>
+  <text x="60" y="102" fill="#94A3B8" font-family="Inter, Segoe UI, sans-serif" font-size="12.5">Multi-Channel Intake -&gt; Spam/Rate Guard -&gt; Memory + Vector RAG + Order Verify -&gt; Anti-Hallucination Gate -&gt; Auto-Reply / VIP HITL</text>
+  <text x="1220" y="57" text-anchor="end" fill="#64748B" font-family="JetBrains Mono, Consolas, monospace" font-size="11">KrazyArcher · Industrial Automation Suite</text>
+  <text x="1220" y="82" text-anchor="end" fill="#34D399" font-family="JetBrains Mono, Consolas, monospace" font-size="12" font-weight="700">n8n + Make.com Dual Blueprint</text>
+
+  <!-- Zones -->
+  <g>
+  <rect x="40" y="132" width="385" height="226" rx="14" fill="#111827" stroke="#38BDF8" stroke-width="1.5" stroke-opacity="0.65"/>
+  <rect x="40" y="132" width="385" height="34" rx="14" fill="#38BDF8" fill-opacity="0.16"/>
+  <text x="56" y="154" fill="#38BDF8" font-family="JetBrains Mono, Consolas, monospace" font-size="12" font-weight="700" letter-spacing="0.8">ZONE 1 · OMNI-INTAKE &amp; SPAM GUARD</text>
+  <rect x="56" y="180" width="353" height="34" rx="8" fill="#0B1120" stroke="#1F2937" stroke-width="1"/>
+  <circle cx="70" cy="197" r="4" fill="#38BDF8"/>
+  <text x="82" y="195" fill="#F3F4F6" font-family="Inter, Segoe UI, sans-serif" font-size="12.5" font-weight="600">Webhook / Email / WhatsApp Intake</text>
+  <text x="82" y="208" fill="#9CA3AF" font-family="JetBrains Mono, Consolas, monospace" font-size="10.5">POST /v1/support/triage-intake</text>
+  <rect x="56" y="224" width="353" height="34" rx="8" fill="#0B1120" stroke="#1F2937" stroke-width="1"/>
+  <circle cx="70" cy="241" r="4" fill="#38BDF8"/>
+  <text x="82" y="239" fill="#F3F4F6" font-family="Inter, Segoe UI, sans-serif" font-size="12.5" font-weight="600">HMAC + Prompt-Injection Blocker</text>
+  <text x="82" y="252" fill="#9CA3AF" font-family="JetBrains Mono, Consolas, monospace" font-size="10.5">Rejects spoofed/spam payloads (401/400)</text>
+  <rect x="56" y="268" width="353" height="34" rx="8" fill="#0B1120" stroke="#1F2937" stroke-width="1"/>
+  <circle cx="70" cy="285" r="4" fill="#38BDF8"/>
+  <text x="82" y="283" fill="#F3F4F6" font-family="Inter, Segoe UI, sans-serif" font-size="12.5" font-weight="600">SHA-256 Ticket Dedup &amp; Rate Limit</text>
+  <text x="82" y="296" fill="#9CA3AF" font-family="JetBrains Mono, Consolas, monospace" font-size="10.5">Redis/Postgres 15 req/hr guard (409/429)</text>
+  <rect x="56" y="312" width="353" height="34" rx="8" fill="#0B1120" stroke="#1F2937" stroke-width="1"/>
+  <circle cx="70" cy="329" r="4" fill="#38BDF8"/>
+  <text x="82" y="327" fill="#F3F4F6" font-family="Inter, Segoe UI, sans-serif" font-size="12.5" font-weight="600">Normalized Thread Envelope</text>
+  <text x="82" y="340" fill="#9CA3AF" font-family="JetBrains Mono, Consolas, monospace" font-size="10.5">Canonical customer_id, channel, order_id</text>
+</g><g>
+  <rect x="447" y="132" width="385" height="226" rx="14" fill="#111827" stroke="#A78BFA" stroke-width="1.5" stroke-opacity="0.65"/>
+  <rect x="447" y="132" width="385" height="34" rx="14" fill="#A78BFA" fill-opacity="0.16"/>
+  <text x="463" y="154" fill="#A78BFA" font-family="JetBrains Mono, Consolas, monospace" font-size="12" font-weight="700" letter-spacing="0.8">ZONE 2 · MEMORY, RAG &amp; ORDER VERIFY</text>
+  <rect x="463" y="180" width="353" height="34" rx="8" fill="#0B1120" stroke="#1F2937" stroke-width="1"/>
+  <circle cx="477" cy="197" r="4" fill="#A78BFA"/>
+  <text x="489" y="195" fill="#F3F4F6" font-family="Inter, Segoe UI, sans-serif" font-size="12.5" font-weight="600">Postgres/Redis Memory Lookup</text>
+  <text x="489" y="208" fill="#9CA3AF" font-family="JetBrains Mono, Consolas, monospace" font-size="10.5">Last 10 messages + VIP LTV calculation</text>
+  <rect x="463" y="224" width="353" height="34" rx="8" fill="#0B1120" stroke="#1F2937" stroke-width="1"/>
+  <circle cx="477" cy="241" r="4" fill="#A78BFA"/>
+  <text x="489" y="239" fill="#F3F4F6" font-family="Inter, Segoe UI, sans-serif" font-size="12.5" font-weight="600">Vector RAG Semantic Retrieval</text>
+  <text x="489" y="252" fill="#9CA3AF" font-family="JetBrains Mono, Consolas, monospace" font-size="10.5">Top-5 KB chunks filtered cosine &gt;= 0.78</text>
+  <rect x="463" y="268" width="353" height="34" rx="8" fill="#0B1120" stroke="#1F2937" stroke-width="1"/>
+  <circle cx="477" cy="285" r="4" fill="#A78BFA"/>
+  <text x="489" y="283" fill="#F3F4F6" font-family="Inter, Segoe UI, sans-serif" font-size="12.5" font-weight="600">Commerce Order &amp; Identity Verify</text>
+  <text x="489" y="296" fill="#9CA3AF" font-family="JetBrains Mono, Consolas, monospace" font-size="10.5">Live Stripe/Shopify order truth check</text>
+  <rect x="463" y="312" width="353" height="34" rx="8" fill="#0B1120" stroke="#1F2937" stroke-width="1"/>
+  <circle cx="477" cy="329" r="4" fill="#A78BFA"/>
+  <text x="489" y="327" fill="#F3F4F6" font-family="Inter, Segoe UI, sans-serif" font-size="12.5" font-weight="600">Unified Grounded Context Builder</text>
+  <text x="489" y="340" fill="#9CA3AF" font-family="JetBrains Mono, Consolas, monospace" font-size="10.5">Extracts strict allow-list of valid_doc_ids</text>
+</g><g>
+  <rect x="855" y="132" width="385" height="226" rx="14" fill="#111827" stroke="#34D399" stroke-width="1.5" stroke-opacity="0.65"/>
+  <rect x="855" y="132" width="385" height="34" rx="14" fill="#34D399" fill-opacity="0.16"/>
+  <text x="871" y="154" fill="#34D399" font-family="JetBrains Mono, Consolas, monospace" font-size="12" font-weight="700" letter-spacing="0.8">ZONE 3 · TRIAGE &amp; ANTI-HALLUCINATION</text>
+  <rect x="871" y="180" width="353" height="34" rx="8" fill="#0B1120" stroke="#1F2937" stroke-width="1"/>
+  <circle cx="885" cy="197" r="4" fill="#34D399"/>
+  <text x="897" y="195" fill="#F3F4F6" font-family="Inter, Segoe UI, sans-serif" font-size="12.5" font-weight="600">Intent, Sentiment &amp; Urgency Agent</text>
+  <text x="897" y="208" fill="#9CA3AF" font-family="JetBrains Mono, Consolas, monospace" font-size="10.5">FAQ | ORDER | REFUND | BUG | CHURN</text>
+  <rect x="871" y="224" width="353" height="34" rx="8" fill="#0B1120" stroke="#1F2937" stroke-width="1"/>
+  <circle cx="885" cy="241" r="4" fill="#34D399"/>
+  <text x="897" y="239" fill="#F3F4F6" font-family="Inter, Segoe UI, sans-serif" font-size="12.5" font-weight="600">Citation-Only RAG Draft Generator</text>
+  <text x="897" y="252" fill="#9CA3AF" font-family="JetBrains Mono, Consolas, monospace" font-size="10.5">Strict JSON + cited_doc_ids + confidence</text>
+  <rect x="871" y="268" width="353" height="34" rx="8" fill="#0B1120" stroke="#1F2937" stroke-width="1"/>
+  <circle cx="885" cy="285" r="4" fill="#34D399"/>
+  <text x="897" y="283" fill="#F3F4F6" font-family="Inter, Segoe UI, sans-serif" font-size="12.5" font-weight="600">Zero-Hallucination Verifier Code</text>
+  <text x="897" y="296" fill="#9CA3AF" font-family="JetBrains Mono, Consolas, monospace" font-size="10.5">Blocks fake citations &amp; refund promises</text>
+  <rect x="871" y="312" width="353" height="34" rx="8" fill="#0B1120" stroke="#1F2937" stroke-width="1"/>
+  <circle cx="885" cy="329" r="4" fill="#34D399"/>
+  <text x="897" y="327" fill="#F3F4F6" font-family="Inter, Segoe UI, sans-serif" font-size="12.5" font-weight="600">3-Way Action Switch</text>
+  <text x="897" y="340" fill="#9CA3AF" font-family="JetBrains Mono, Consolas, monospace" font-size="10.5">AUTO_REPLY | VIP_HITL | HELPDESK_QUEUE</text>
+</g><g>
+  <rect x="40" y="392" width="585" height="222" rx="14" fill="#111827" stroke="#FBBF24" stroke-width="1.5" stroke-opacity="0.65"/>
+  <rect x="40" y="392" width="585" height="34" rx="14" fill="#FBBF24" fill-opacity="0.16"/>
+  <text x="56" y="414" fill="#FBBF24" font-family="JetBrains Mono, Consolas, monospace" font-size="12" font-weight="700" letter-spacing="0.8">ZONE 4 · AUTO-DEFLECT, VIP SLACK HITL &amp; CSAT TELEMETRY</text>
+  <rect x="56" y="440" width="553" height="34" rx="8" fill="#0B1120" stroke="#1F2937" stroke-width="1"/>
+  <circle cx="70" cy="457" r="4" fill="#FBBF24"/>
+  <text x="82" y="455" fill="#F3F4F6" font-family="Inter, Segoe UI, sans-serif" font-size="12.5" font-weight="600">Safe FAQ Auto-Responder</text>
+  <text x="82" y="468" fill="#9CA3AF" font-family="JetBrains Mono, Consolas, monospace" font-size="10.5">Dispatches cited reply when conf &gt;= 0.88 &amp; safe</text>
+  <rect x="56" y="484" width="553" height="34" rx="8" fill="#0B1120" stroke="#1F2937" stroke-width="1"/>
+  <circle cx="70" cy="501" r="4" fill="#FBBF24"/>
+  <text x="82" y="499" fill="#F3F4F6" font-family="Inter, Segoe UI, sans-serif" font-size="12.5" font-weight="600">VIP / Refund Slack HITL Dossier</text>
+  <text x="82" y="512" fill="#9CA3AF" font-family="JetBrains Mono, Consolas, monospace" font-size="10.5">Posts LTV, sentiment, draft + resumeUrl</text>
+  <rect x="56" y="528" width="553" height="34" rx="8" fill="#0B1120" stroke="#1F2937" stroke-width="1"/>
+  <circle cx="70" cy="545" r="4" fill="#FBBF24"/>
+  <text x="82" y="543" fill="#F3F4F6" font-family="Inter, Segoe UI, sans-serif" font-size="12.5" font-weight="600">Helpdesk Ticket + Internal Draft</text>
+  <text x="82" y="556" fill="#9CA3AF" font-family="JetBrains Mono, Consolas, monospace" font-size="10.5">Creates pre-researched ticket for low-conf cases</text>
+  <rect x="56" y="572" width="553" height="34" rx="8" fill="#0B1120" stroke="#1F2937" stroke-width="1"/>
+  <circle cx="70" cy="589" r="4" fill="#FBBF24"/>
+  <text x="82" y="587" fill="#F3F4F6" font-family="Inter, Segoe UI, sans-serif" font-size="12.5" font-weight="600">Resolution &amp; CSAT Telemetry Log</text>
+  <text x="82" y="600" fill="#9CA3AF" font-family="JetBrains Mono, Consolas, monospace" font-size="10.5">Tracks deflection %, grounding score &amp; latency</text>
+</g><g>
+  <rect x="655" y="392" width="585" height="222" rx="14" fill="#111827" stroke="#F87171" stroke-width="1.5" stroke-opacity="0.65"/>
+  <rect x="655" y="392" width="585" height="34" rx="14" fill="#F87171" fill-opacity="0.16"/>
+  <text x="671" y="414" fill="#F87171" font-family="JetBrains Mono, Consolas, monospace" font-size="12" font-weight="700" letter-spacing="0.8">ZONE 5 · RESILIENCE &amp; DEAD-LETTER QUEUE</text>
+  <rect x="671" y="440" width="553" height="34" rx="8" fill="#0B1120" stroke="#1F2937" stroke-width="1"/>
+  <circle cx="685" cy="457" r="4" fill="#F87171"/>
+  <text x="697" y="455" fill="#F3F4F6" font-family="Inter, Segoe UI, sans-serif" font-size="12.5" font-weight="600">3x Retry Backoff on Every Call</text>
+  <text x="697" y="468" fill="#9CA3AF" font-family="JetBrains Mono, Consolas, monospace" font-size="10.5">Absorbs transient Vector/LLM/Helpdesk 429s</text>
+  <rect x="671" y="484" width="553" height="34" rx="8" fill="#0B1120" stroke="#1F2937" stroke-width="1"/>
+  <circle cx="685" cy="501" r="4" fill="#F87171"/>
+  <text x="697" y="499" fill="#F3F4F6" font-family="Inter, Segoe UI, sans-serif" font-size="12.5" font-weight="600">Per-Node continueErrorOutput</text>
+  <text x="697" y="512" fill="#9CA3AF" font-family="JetBrains Mono, Consolas, monospace" font-size="10.5">Returns structured HTTP 502 on hard faults</text>
+  <rect x="671" y="528" width="553" height="34" rx="8" fill="#0B1120" stroke="#1F2937" stroke-width="1"/>
+  <circle cx="685" cy="545" r="4" fill="#F87171"/>
+  <text x="697" y="543" fill="#F3F4F6" font-family="Inter, Segoe UI, sans-serif" font-size="12.5" font-weight="600">Global Dead-Letter Error Trigger</text>
+  <text x="697" y="556" fill="#9CA3AF" font-family="JetBrains Mono, Consolas, monospace" font-size="10.5">Captures failed node &amp; execution context</text>
+  <rect x="671" y="572" width="553" height="34" rx="8" fill="#0B1120" stroke="#1F2937" stroke-width="1"/>
+  <circle cx="685" cy="589" r="4" fill="#F87171"/>
+  <text x="697" y="587" fill="#F3F4F6" font-family="Inter, Segoe UI, sans-serif" font-size="12.5" font-weight="600">Ops On-Call DLQ Escalation</text>
+  <text x="697" y="600" fill="#9CA3AF" font-family="JetBrains Mono, Consolas, monospace" font-size="10.5">Zero dropped customer support tickets</text>
+</g>
+
+  <!-- Flow Arrows -->
+  <line x1="425" y1="245" x2="444" y2="245" stroke="#38BDF8" stroke-width="2" marker-end="url(#arrow)"/><line x1="832" y1="245" x2="852" y2="245" stroke="#A78BFA" stroke-width="2" marker-end="url(#arrow)"/><path d="M 1047 358 L 1047 375 L 332 375 L 332 389" fill="none" stroke="#34D399" stroke-width="2" stroke-dasharray="5 4" marker-end="url(#arrow)"/><line x1="625" y1="503" x2="652" y2="503" stroke="#F87171" stroke-width="2" marker-end="url(#arrow)"/>
+
+  <!-- Footer Pills -->
+  <rect x="40" y="646" width="202" height="34" rx="17" fill="#111827" stroke="#334155" stroke-width="1"/><text x="57" y="667" fill="#E2E8F0" font-family="JetBrains Mono, Consolas, monospace" font-size="11.5" font-weight="600">n8n: 35 Nodes (0 Errors)</text><rect x="256" y="646" width="230" height="34" rx="17" fill="#111827" stroke="#334155" stroke-width="1"/><text x="273" y="667" fill="#E2E8F0" font-family="JetBrains Mono, Consolas, monospace" font-size="11.5" font-weight="600">Make: 27 Modules (3 Routers)</text><rect x="500" y="646" width="223" height="34" rx="17" fill="#111827" stroke="#334155" stroke-width="1"/><text x="517" y="667" fill="#E2E8F0" font-family="JetBrains Mono, Consolas, monospace" font-size="11.5" font-weight="600">Citation Hallucination Gate</text><rect x="737" y="646" width="188" height="34" rx="17" fill="#111827" stroke="#334155" stroke-width="1"/><text x="754" y="667" fill="#E2E8F0" font-family="JetBrains Mono, Consolas, monospace" font-size="11.5" font-weight="600">VIP Slack HITL Dossier</text><rect x="939" y="646" width="175" height="34" rx="17" fill="#111827" stroke="#334155" stroke-width="1"/><text x="956" y="667" fill="#E2E8F0" font-family="JetBrains Mono, Consolas, monospace" font-size="11.5" font-weight="600">CSAT Telemetry + DLQ</text>
+</svg>

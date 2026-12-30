@@ -1,0 +1,24 @@
+{
+  "correlation_id": "fin_evt_20261230_002",
+  "source_channel": "google_drive_watch",
+  "vendor_name": "Apex Logistics Freight Co",
+  "po_number": "PO-2026-4499",
+  "invoice_number": "INV-90211",
+  "document_url": "https://storage.example.com/invoices/inv-90211.pdf",
+  "raw_text": "INVOICE INV-90211 PO-2026-4499 Apex Logistics Freight Co Line 1: Q4 Freight Container Qty 2 Unit $1850.00 Subtotal $3700.00 Tax $296.00 Total $3996.00",
+  "simulated_extraction": {
+    "line_items": [
+      {
+        "sku": "FRT-Q4",
+        "quantity": 2,
+        "unit_price": 1850.0
+      }
+    ],
+    "subtotal": 3700.0,
+    "tax": 296.0,
+    "total": 3996.0,
+    "po_authorized_total": 3996.0,
+    "confidence": 0.95
+  },
+  "expected_route": "HITL_APPROVAL"
+}

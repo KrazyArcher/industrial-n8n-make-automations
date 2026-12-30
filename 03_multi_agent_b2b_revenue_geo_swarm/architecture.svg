@@ -1,0 +1,136 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1280 720" width="1280" height="720" role="img" aria-label="Multi-Agent B2B Account Intelligence &amp; SEO/GEO Proposal Swarm">
+  <defs>
+    <linearGradient id="bgGrad" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0%" stop-color="#050814"/>
+      <stop offset="50%" stop-color="#0B1120"/>
+      <stop offset="100%" stop-color="#0F172A"/>
+    </linearGradient>
+    <pattern id="grid" width="32" height="32" patternUnits="userSpaceOnUse">
+      <path d="M 32 0 L 0 0 0 32" fill="none" stroke="#1E293B" stroke-width="0.6" stroke-opacity="0.45"/>
+    </pattern>
+    <marker id="arrow" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+      <path d="M 0 1 L 10 5 L 0 9 z" fill="#38BDF8"/>
+    </marker>
+  </defs>
+
+  <rect width="1280" height="720" fill="url(#bgGrad)"/>
+  <rect width="1280" height="720" fill="url(#grid)"/>
+
+  <!-- Header Band -->
+  <rect x="40" y="28" width="1200" height="84" rx="14" fill="#0F172A" stroke="#1E293B" stroke-width="1.5"/>
+  <rect x="60" y="42" width="290" height="22" rx="11" fill="#38BDF8" fill-opacity="0.14" stroke="#38BDF8" stroke-opacity="0.45"/>
+  <text x="74" y="57" fill="#38BDF8" font-family="JetBrains Mono, Consolas, monospace" font-size="11" font-weight="700">SYSTEM 03 · APIFY B2B REVENUE &amp; GEO SWARM</text>
+  <text x="60" y="84" fill="#F8FAFC" font-family="Inter, Segoe UI, sans-serif" font-size="22" font-weight="700">Multi-Agent B2B Account Intelligence &amp; SEO/GEO Proposal Swarm</text>
+  <text x="60" y="102" fill="#94A3B8" font-family="Inter, Segoe UI, sans-serif" font-size="12.5">CRM/Batch Trigger -&gt; 7-Day SHA-256 Lock -&gt; 3 Live Apify Actors -&gt; Theory of Account -&gt; Branded Brief + 3 Drafts -&gt; Slack 1-Click HITL</text>
+  <text x="1220" y="57" text-anchor="end" fill="#64748B" font-family="JetBrains Mono, Consolas, monospace" font-size="11">KrazyArcher · Industrial Automation Suite</text>
+  <text x="1220" y="82" text-anchor="end" fill="#34D399" font-family="JetBrains Mono, Consolas, monospace" font-size="12" font-weight="700">n8n + Make.com Dual Blueprint</text>
+
+  <!-- Zones -->
+  <g>
+  <rect x="40" y="132" width="385" height="226" rx="14" fill="#111827" stroke="#38BDF8" stroke-width="1.5" stroke-opacity="0.65"/>
+  <rect x="40" y="132" width="385" height="34" rx="14" fill="#38BDF8" fill-opacity="0.16"/>
+  <text x="56" y="154" fill="#38BDF8" font-family="JetBrains Mono, Consolas, monospace" font-size="12" font-weight="700" letter-spacing="0.8">ZONE 1 · INTAKE &amp; 7-DAY COOLDOWN</text>
+  <rect x="56" y="180" width="353" height="34" rx="8" fill="#0B1120" stroke="#1F2937" stroke-width="1"/>
+  <circle cx="70" cy="197" r="4" fill="#38BDF8"/>
+  <text x="82" y="195" fill="#F3F4F6" font-family="Inter, Segoe UI, sans-serif" font-size="12.5" font-weight="600">CRM Webhook + Daily Batch Trigger</text>
+  <text x="82" y="208" fill="#9CA3AF" font-family="JetBrains Mono, Consolas, monospace" font-size="10.5">POST /v1/revops/account-intel-swarm</text>
+  <rect x="56" y="224" width="353" height="34" rx="8" fill="#0B1120" stroke="#1F2937" stroke-width="1"/>
+  <circle cx="70" cy="241" r="4" fill="#38BDF8"/>
+  <text x="82" y="239" fill="#F3F4F6" font-family="Inter, Segoe UI, sans-serif" font-size="12.5" font-weight="600">HMAC Auth &amp; Root Domain Cleaner</text>
+  <text x="82" y="252" fill="#9CA3AF" font-family="JetBrains Mono, Consolas, monospace" font-size="10.5">Canonicalizes URL -&gt; root_domain</text>
+  <rect x="56" y="268" width="353" height="34" rx="8" fill="#0B1120" stroke="#1F2937" stroke-width="1"/>
+  <circle cx="70" cy="285" r="4" fill="#38BDF8"/>
+  <text x="82" y="283" fill="#F3F4F6" font-family="Inter, Segoe UI, sans-serif" font-size="12.5" font-weight="600">Weekly SHA-256 Dedup Key</text>
+  <text x="82" y="296" fill="#9CA3AF" font-family="JetBrains Mono, Consolas, monospace" font-size="10.5">Prevents redundant Apify spend</text>
+  <rect x="56" y="312" width="353" height="34" rx="8" fill="#0B1120" stroke="#1F2937" stroke-width="1"/>
+  <circle cx="70" cy="329" r="4" fill="#38BDF8"/>
+  <text x="82" y="327" fill="#F3F4F6" font-family="Inter, Segoe UI, sans-serif" font-size="12.5" font-weight="600">7-Day Cooldown Gate (HTTP 409)</text>
+  <text x="82" y="340" fill="#9CA3AF" font-family="JetBrains Mono, Consolas, monospace" font-size="10.5">Short-circuits recently audited accounts</text>
+</g><g>
+  <rect x="447" y="132" width="385" height="226" rx="14" fill="#111827" stroke="#A78BFA" stroke-width="1.5" stroke-opacity="0.65"/>
+  <rect x="447" y="132" width="385" height="34" rx="14" fill="#A78BFA" fill-opacity="0.16"/>
+  <text x="463" y="154" fill="#A78BFA" font-family="JetBrains Mono, Consolas, monospace" font-size="12" font-weight="700" letter-spacing="0.8">ZONE 2 · LIVE APIFY ACTOR SWARM</text>
+  <rect x="463" y="180" width="353" height="34" rx="8" fill="#0B1120" stroke="#1F2937" stroke-width="1"/>
+  <circle cx="477" cy="197" r="4" fill="#A78BFA"/>
+  <text x="489" y="195" fill="#F3F4F6" font-family="Inter, Segoe UI, sans-serif" font-size="12.5" font-weight="600">krazyarcher/reckon-all-in-one-suite</text>
+  <text x="489" y="208" fill="#9CA3AF" font-family="JetBrains Mono, Consolas, monospace" font-size="10.5">Full business lead &amp; audit signals</text>
+  <rect x="463" y="224" width="353" height="34" rx="8" fill="#0B1120" stroke="#1F2937" stroke-width="1"/>
+  <circle cx="477" cy="241" r="4" fill="#A78BFA"/>
+  <text x="489" y="239" fill="#F3F4F6" font-family="Inter, Segoe UI, sans-serif" font-size="12.5" font-weight="600">krazyarcher/reckonseo-auditor</text>
+  <text x="489" y="252" fill="#9CA3AF" font-family="JetBrains Mono, Consolas, monospace" font-size="10.5">Technical SEO, SSL &amp; Core issues</text>
+  <rect x="463" y="268" width="353" height="34" rx="8" fill="#0B1120" stroke="#1F2937" stroke-width="1"/>
+  <circle cx="477" cy="285" r="4" fill="#A78BFA"/>
+  <text x="489" y="283" fill="#F3F4F6" font-family="Inter, Segoe UI, sans-serif" font-size="12.5" font-weight="600">krazyarcher/reckongeo-generator</text>
+  <text x="489" y="296" fill="#9CA3AF" font-family="JetBrains Mono, Consolas, monospace" font-size="10.5">llms.txt, JSON-LD &amp; AI crawler check</text>
+  <rect x="463" y="312" width="353" height="34" rx="8" fill="#0B1120" stroke="#1F2937" stroke-width="1"/>
+  <circle cx="477" cy="329" r="4" fill="#A78BFA"/>
+  <text x="489" y="327" fill="#F3F4F6" font-family="Inter, Segoe UI, sans-serif" font-size="12.5" font-weight="600">Tech/News Fetch + Wait/Poll</text>
+  <text x="489" y="340" fill="#9CA3AF" font-family="JetBrains Mono, Consolas, monospace" font-size="10.5">20s wait -&gt; polls all 3 Apify datasets</text>
+</g><g>
+  <rect x="855" y="132" width="385" height="226" rx="14" fill="#111827" stroke="#34D399" stroke-width="1.5" stroke-opacity="0.65"/>
+  <rect x="855" y="132" width="385" height="34" rx="14" fill="#34D399" fill-opacity="0.16"/>
+  <text x="871" y="154" fill="#34D399" font-family="JetBrains Mono, Consolas, monospace" font-size="12" font-weight="700" letter-spacing="0.8">ZONE 3 · MULTI-STAGE LLM SYNTHESIS</text>
+  <rect x="871" y="180" width="353" height="34" rx="8" fill="#0B1120" stroke="#1F2937" stroke-width="1"/>
+  <circle cx="885" cy="197" r="4" fill="#34D399"/>
+  <text x="897" y="195" fill="#F3F4F6" font-family="Inter, Segoe UI, sans-serif" font-size="12.5" font-weight="600">Swarm Telemetry Aggregator</text>
+  <text x="897" y="208" fill="#9CA3AF" font-family="JetBrains Mono, Consolas, monospace" font-size="10.5">Computes deterministic leak USD</text>
+  <rect x="871" y="224" width="353" height="34" rx="8" fill="#0B1120" stroke="#1F2937" stroke-width="1"/>
+  <circle cx="885" cy="241" r="4" fill="#34D399"/>
+  <text x="897" y="239" fill="#F3F4F6" font-family="Inter, Segoe UI, sans-serif" font-size="12.5" font-weight="600">Stage 1: Theory of the Account</text>
+  <text x="897" y="252" fill="#9CA3AF" font-family="JetBrains Mono, Consolas, monospace" font-size="10.5">AI Agent + Structured JSON Parser</text>
+  <rect x="871" y="268" width="353" height="34" rx="8" fill="#0B1120" stroke="#1F2937" stroke-width="1"/>
+  <circle cx="885" cy="285" r="4" fill="#34D399"/>
+  <text x="897" y="283" fill="#F3F4F6" font-family="Inter, Segoe UI, sans-serif" font-size="12.5" font-weight="600">Stage 2: Executive Brief + 3 Drafts</text>
+  <text x="897" y="296" fill="#9CA3AF" font-family="JetBrains Mono, Consolas, monospace" font-size="10.5">Cold Email, LinkedIn DM &amp; 60s Loom</text>
+  <rect x="871" y="312" width="353" height="34" rx="8" fill="#0B1120" stroke="#1F2937" stroke-width="1"/>
+  <circle cx="885" cy="329" r="4" fill="#34D399"/>
+  <text x="897" y="327" fill="#F3F4F6" font-family="Inter, Segoe UI, sans-serif" font-size="12.5" font-weight="600">Proposal Quality &amp; Placeholder Gate</text>
+  <text x="897" y="340" fill="#9CA3AF" font-family="JetBrains Mono, Consolas, monospace" font-size="10.5">Blocks TODO/placeholders &amp; low conf</text>
+</g><g>
+  <rect x="40" y="392" width="585" height="222" rx="14" fill="#111827" stroke="#FBBF24" stroke-width="1.5" stroke-opacity="0.65"/>
+  <rect x="40" y="392" width="585" height="34" rx="14" fill="#FBBF24" fill-opacity="0.16"/>
+  <text x="56" y="414" fill="#FBBF24" font-family="JetBrains Mono, Consolas, monospace" font-size="12" font-weight="700" letter-spacing="0.8">ZONE 4 · SLACK 1-CLICK HITL &amp; CRM SEQUENCE UPSERT</text>
+  <rect x="56" y="440" width="553" height="34" rx="8" fill="#0B1120" stroke="#1F2937" stroke-width="1"/>
+  <circle cx="70" cy="457" r="4" fill="#FBBF24"/>
+  <text x="82" y="455" fill="#F3F4F6" font-family="Inter, Segoe UI, sans-serif" font-size="12.5" font-weight="600">Value &amp; Confidence Switch</text>
+  <text x="82" y="468" fill="#9CA3AF" font-family="JetBrains Mono, Consolas, monospace" font-size="10.5">Routes leak &gt;= $2,500 &amp; conf &gt;= 0.85</text>
+  <rect x="56" y="484" width="553" height="34" rx="8" fill="#0B1120" stroke="#1F2937" stroke-width="1"/>
+  <circle cx="70" cy="501" r="4" fill="#FBBF24"/>
+  <text x="82" y="499" fill="#F3F4F6" font-family="Inter, Segoe UI, sans-serif" font-size="12.5" font-weight="600">Slack 1-Click HITL Deal Card</text>
+  <text x="82" y="512" fill="#9CA3AF" font-family="JetBrains Mono, Consolas, monospace" font-size="10.5">Approve &amp; Push to Sequence / Archive</text>
+  <rect x="56" y="528" width="553" height="34" rx="8" fill="#0B1120" stroke="#1F2937" stroke-width="1"/>
+  <circle cx="70" cy="545" r="4" fill="#FBBF24"/>
+  <text x="82" y="543" fill="#F3F4F6" font-family="Inter, Segoe UI, sans-serif" font-size="12.5" font-weight="600">Idempotent CRM Deal Upsert</text>
+  <text x="82" y="556" fill="#9CA3AF" font-family="JetBrains Mono, Consolas, monospace" font-size="10.5">Syncs Brief, GEO score &amp; 3 drafts</text>
+  <rect x="56" y="572" width="553" height="34" rx="8" fill="#0B1120" stroke="#1F2937" stroke-width="1"/>
+  <circle cx="70" cy="589" r="4" fill="#FBBF24"/>
+  <text x="82" y="587" fill="#F3F4F6" font-family="Inter, Segoe UI, sans-serif" font-size="12.5" font-weight="600">Nurture Archive Fallback</text>
+  <text x="82" y="600" fill="#9CA3AF" font-family="JetBrains Mono, Consolas, monospace" font-size="10.5">Logs research without outbound spam</text>
+</g><g>
+  <rect x="655" y="392" width="585" height="222" rx="14" fill="#111827" stroke="#F87171" stroke-width="1.5" stroke-opacity="0.65"/>
+  <rect x="655" y="392" width="585" height="34" rx="14" fill="#F87171" fill-opacity="0.16"/>
+  <text x="671" y="414" fill="#F87171" font-family="JetBrains Mono, Consolas, monospace" font-size="12" font-weight="700" letter-spacing="0.8">ZONE 5 · RETRIES &amp; DEAD-LETTER QUEUE</text>
+  <rect x="671" y="440" width="553" height="34" rx="8" fill="#0B1120" stroke="#1F2937" stroke-width="1"/>
+  <circle cx="685" cy="457" r="4" fill="#F87171"/>
+  <text x="697" y="455" fill="#F3F4F6" font-family="Inter, Segoe UI, sans-serif" font-size="12.5" font-weight="600">3x Exponential Backoff on Apify/LLM</text>
+  <text x="697" y="468" fill="#9CA3AF" font-family="JetBrains Mono, Consolas, monospace" font-size="10.5">Survives transient crawler/API spikes</text>
+  <rect x="671" y="484" width="553" height="34" rx="8" fill="#0B1120" stroke="#1F2937" stroke-width="1"/>
+  <circle cx="685" cy="501" r="4" fill="#F87171"/>
+  <text x="697" y="499" fill="#F3F4F6" font-family="Inter, Segoe UI, sans-serif" font-size="12.5" font-weight="600">Per-Node continueErrorOutput</text>
+  <text x="697" y="512" fill="#9CA3AF" font-family="JetBrains Mono, Consolas, monospace" font-size="10.5">Structured HTTP 502 with execution_id</text>
+  <rect x="671" y="528" width="553" height="34" rx="8" fill="#0B1120" stroke="#1F2937" stroke-width="1"/>
+  <circle cx="685" cy="545" r="4" fill="#F87171"/>
+  <text x="697" y="543" fill="#F3F4F6" font-family="Inter, Segoe UI, sans-serif" font-size="12.5" font-weight="600">Global Dead-Letter Error Trigger</text>
+  <text x="697" y="556" fill="#9CA3AF" font-family="JetBrains Mono, Consolas, monospace" font-size="10.5">Captures failed node &amp; payload context</text>
+  <rect x="671" y="572" width="553" height="34" rx="8" fill="#0B1120" stroke="#1F2937" stroke-width="1"/>
+  <circle cx="685" cy="589" r="4" fill="#F87171"/>
+  <text x="697" y="587" fill="#F3F4F6" font-family="Inter, Segoe UI, sans-serif" font-size="12.5" font-weight="600">RevOps #ops-dlq Alerting</text>
+  <text x="697" y="600" fill="#9CA3AF" font-family="JetBrains Mono, Consolas, monospace" font-size="10.5">Zero lost high-intent B2B accounts</text>
+</g>
+
+  <!-- Flow Arrows -->
+  <line x1="425" y1="245" x2="444" y2="245" stroke="#38BDF8" stroke-width="2" marker-end="url(#arrow)"/><line x1="832" y1="245" x2="852" y2="245" stroke="#A78BFA" stroke-width="2" marker-end="url(#arrow)"/><path d="M 1047 358 L 1047 375 L 332 375 L 332 389" fill="none" stroke="#34D399" stroke-width="2" stroke-dasharray="5 4" marker-end="url(#arrow)"/><line x1="625" y1="503" x2="652" y2="503" stroke="#F87171" stroke-width="2" marker-end="url(#arrow)"/>
+
+  <!-- Footer Pills -->
+  <rect x="40" y="646" width="202" height="34" rx="17" fill="#111827" stroke="#334155" stroke-width="1"/><text x="57" y="667" fill="#E2E8F0" font-family="JetBrains Mono, Consolas, monospace" font-size="11.5" font-weight="600">n8n: 38 Nodes (0 Errors)</text><rect x="256" y="646" width="230" height="34" rx="17" fill="#111827" stroke="#334155" stroke-width="1"/><text x="273" y="667" fill="#E2E8F0" font-family="JetBrains Mono, Consolas, monospace" font-size="11.5" font-weight="600">Make: 28 Modules (3 Routers)</text><rect x="500" y="646" width="209" height="34" rx="17" fill="#111827" stroke="#334155" stroke-width="1"/><text x="517" y="667" fill="#E2E8F0" font-family="JetBrains Mono, Consolas, monospace" font-size="11.5" font-weight="600">3 Live Apify Store Actors</text><rect x="723" y="646" width="209" height="34" rx="17" fill="#111827" stroke="#334155" stroke-width="1"/><text x="740" y="667" fill="#E2E8F0" font-family="JetBrains Mono, Consolas, monospace" font-size="11.5" font-weight="600">SEO + AI-Search GEO Audit</text><rect x="946" y="646" width="202" height="34" rx="17" fill="#111827" stroke="#334155" stroke-width="1"/><text x="963" y="667" fill="#E2E8F0" font-family="JetBrains Mono, Consolas, monospace" font-size="11.5" font-weight="600">Slack 1-Click HITL + DLQ</text>
+</svg>

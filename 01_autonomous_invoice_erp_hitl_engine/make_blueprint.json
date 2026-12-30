@@ -1,0 +1,706 @@
+{
+  "name": "01 - Autonomous AI Invoice, PO & Document-to-ERP Ops Engine",
+  "flow": [
+    {
+      "id": 1,
+      "module": "gateway:CustomWebHook",
+      "version": 1,
+      "parameters": {
+        "hook": 0,
+        "maxResults": 1
+      },
+      "mapper": {},
+      "metadata": {
+        "designer": {
+          "x": 0,
+          "y": 0
+        },
+        "notes": "Signed AP invoice webhook from Gmail/Drive/Portal with X-Webhook-Signature header."
+      }
+    },
+    {
+      "id": 2,
+      "module": "builtin:BasicRouter",
+      "version": 1,
+      "mapper": null,
+      "metadata": {
+        "designer": {
+          "x": 300,
+          "y": 0
+        }
+      },
+      "routes": [
+        {
+          "flow": [
+            {
+              "id": 3,
+              "module": "gateway:WebhookRespond",
+              "version": 1,
+              "parameters": {},
+              "filter": {
+                "name": "Invalid HMAC or Missing Document",
+                "conditions": [
+                  [
+                    {
+                      "a": "{{1.headers.`x-webhook-signature`}}",
+                      "b": "{{$env.INVOICE_WEBHOOK_HMAC_SECRET}}",
+                      "o": "text:notequal"
+                    }
+                  ]
+                ]
+              },
+              "mapper": {
+                "status": "401",
+                "body": "{\"status\":\"rejected\",\"error\":\"unauthorized_hmac\"}"
+              },
+              "metadata": {
+                "designer": {
+                  "x": 600,
+                  "y": 260
+                }
+              }
+            }
+          ]
+        },
+        {
+          "flow": [
+            {
+              "id": 4,
+              "module": "util:SetVariables",
+              "version": 1,
+              "parameters": {},
+              "filter": {
+                "name": "Valid Signed Payload",
+                "conditions": [
+                  [
+                    {
+                      "a": "{{1.headers.`x-webhook-signature`}}",
+                      "b": "{{$env.INVOICE_WEBHOOK_HMAC_SECRET}}",
+                      "o": "text:equal"
+                    }
+                  ]
+                ]
+              },
+              "mapper": {
+                "scope": "roundtrip",
+                "variables": [
+                  {
+                    "name": "idempotency_key",
+                    "value": "{{sha256(lower(1.vendor_name) + '|' + upper(1.po_number) + '|' + 1.invoice_number + '|' + 1.document_url)}}"
+                  },
+                  {
+                    "name": "correlation_id",
+                    "value": "{{1.correlation_id}}"
+                  }
+                ]
+              },
+              "metadata": {
+                "designer": {
+                  "x": 600,
+                  "y": -120
+                }
+              }
+            },
+            {
+              "id": 5,
+              "module": "datastore:SearchRecords",
+              "version": 1,
+              "parameters": {
+                "datastore": 0
+              },
+              "mapper": {
+                "key": "{{4.idempotency_key}}"
+              },
+              "metadata": {
+                "designer": {
+                  "x": 900,
+                  "y": -120
+                }
+              },
+              "onerror": [
+                {
+                  "id": 6,
+                  "module": "builtin:Resume",
+                  "version": 1,
+                  "parameters": {},
+                  "mapper": {
+                    "found": false
+                  },
+                  "metadata": {
+                    "designer": {
+                      "x": 900,
+                      "y": 80
+                    }
+                  }
+                }
+              ]
+            },
+            {
+              "id": 7,
+              "module": "builtin:BasicRouter",
+              "version": 1,
+              "mapper": null,
+              "metadata": {
+                "designer": {
+                  "x": 1200,
+                  "y": -120
+                }
+              },
+              "routes": [
+                {
+                  "flow": [
+                    {
+                      "id": 8,
+                      "module": "gateway:WebhookRespond",
+                      "version": 1,
+                      "parameters": {},
+                      "filter": {
+                        "name": "Duplicate Invoice Detected",
+                        "conditions": [
+                          [
+                            {
+                              "a": "{{5.key}}",
+                              "o": "exist"
+                            }
+                          ]
+                        ]
+                      },
+                      "mapper": {
+                        "status": "409",
+                        "body": "{\"status\":\"duplicate_blocked\",\"idempotency_key\":\"{{4.idempotency_key}}\"}"
+                      },
+                      "metadata": {
+                        "designer": {
+                          "x": 1500,
+                          "y": 120
+                        }
+                      }
+                    }
+                  ]
+                },
+                {
+                  "flow": [
+                    {
+                      "id": 9,
+                      "module": "datastore:AddRecord",
+                      "version": 1,
+                      "parameters": {
+                        "datastore": 0
+                      },
+                      "filter": {
+                        "name": "New Unique Invoice",
+                        "conditions": [
+                          [
+                            {
+                              "a": "{{5.key}}",
+                              "o": "notexist"
+                            }
+                          ]
+                        ]
+                      },
+                      "mapper": {
+                        "key": "{{4.idempotency_key}}",
+                        "status": "IN_PROGRESS",
+                        "correlation_id": "{{4.correlation_id}}"
+                      },
+                      "metadata": {
+                        "designer": {
+                          "x": 1500,
+                          "y": -160
+                        }
+                      }
+                    },
+                    {
+                      "id": 10,
+                      "module": "http:ActionSendData",
+                      "version": 3,
+                      "parameters": {
+                        "handleErrors": true
+                      },
+                      "mapper": {
+                        "url": "{{$env.OCR_API_URL}}",
+                        "method": "post",
+                        "headers": [
+                          {
+                            "name": "Authorization",
+                            "value": "Bearer {{$env.OCR_API_KEY}}"
+                          },
+                          {
+                            "name": "Content-Type",
+                            "value": "application/json"
+                          }
+                        ],
+                        "bodyType": "raw",
+                        "contentType": "application/json",
+                        "data": "{\"document_url\":\"{{1.document_url}}\",\"fallback_text\":\"{{1.raw_text}}\"}"
+                      },
+                      "metadata": {
+                        "designer": {
+                          "x": 1800,
+                          "y": -160
+                        }
+                      },
+                      "onerror": [
+                        {
+                          "id": 11,
+                          "module": "builtin:Break",
+                          "version": 1,
+                          "parameters": {
+                            "maxAttempts": 3,
+                            "interval": 15
+                          },
+                          "mapper": {},
+                          "metadata": {
+                            "designer": {
+                              "x": 1800,
+                              "y": 40
+                            }
+                          }
+                        }
+                      ]
+                    },
+                    {
+                      "id": 12,
+                      "module": "http:ActionSendData",
+                      "version": 3,
+                      "parameters": {
+                        "handleErrors": true
+                      },
+                      "mapper": {
+                        "url": "https://api.openai.com/v1/chat/completions",
+                        "method": "post",
+                        "headers": [
+                          {
+                            "name": "Authorization",
+                            "value": "Bearer {{$env.OPENAI_API_KEY}}"
+                          },
+                          {
+                            "name": "Content-Type",
+                            "value": "application/json"
+                          }
+                        ],
+                        "bodyType": "raw",
+                        "contentType": "application/json",
+                        "data": "{\"model\":\"gpt-4o-mini\",\"response_format\":{\"type\":\"json_object\"},\"messages\":[{\"role\":\"system\",\"content\":\"Extract vendor_name, invoice_number, po_number, line_items, subtotal, tax, total, confidence (0-1) as strict JSON.\"},{\"role\":\"user\",\"content\":\"{{10.data}}\"}]}"
+                      },
+                      "metadata": {
+                        "designer": {
+                          "x": 2100,
+                          "y": -160
+                        }
+                      },
+                      "onerror": [
+                        {
+                          "id": 13,
+                          "module": "http:ActionSendData",
+                          "version": 3,
+                          "parameters": {},
+                          "mapper": {
+                            "url": "{{$env.DLQ_OPS_WEBHOOK_URL}}",
+                            "method": "post",
+                            "bodyType": "raw",
+                            "contentType": "application/json",
+                            "data": "{\"severity\":\"CRITICAL\",\"scenario\":\"01_invoice_erp\",\"stage\":\"llm_extraction\",\"idempotency_key\":\"{{4.idempotency_key}}\"}"
+                          },
+                          "metadata": {
+                            "designer": {
+                              "x": 2100,
+                              "y": 40
+                            }
+                          }
+                        },
+                        {
+                          "id": 14,
+                          "module": "builtin:Break",
+                          "version": 1,
+                          "parameters": {
+                            "maxAttempts": 3,
+                            "interval": 30
+                          },
+                          "mapper": {},
+                          "metadata": {
+                            "designer": {
+                              "x": 2100,
+                              "y": 200
+                            }
+                          }
+                        }
+                      ]
+                    },
+                    {
+                      "id": 15,
+                      "module": "json:ParseJSON",
+                      "version": 1,
+                      "parameters": {},
+                      "mapper": {
+                        "json": "{{12.data.choices[1].message.content}}"
+                      },
+                      "metadata": {
+                        "designer": {
+                          "x": 2400,
+                          "y": -160
+                        }
+                      }
+                    },
+                    {
+                      "id": 16,
+                      "module": "http:ActionSendData",
+                      "version": 3,
+                      "parameters": {
+                        "handleErrors": true
+                      },
+                      "mapper": {
+                        "url": "{{$env.ERP_API_BASE_URL}}/purchase-orders/{{15.po_number}}",
+                        "method": "get",
+                        "headers": [
+                          {
+                            "name": "Authorization",
+                            "value": "Bearer {{$env.ERP_API_KEY}}"
+                          }
+                        ]
+                      },
+                      "metadata": {
+                        "designer": {
+                          "x": 2700,
+                          "y": -160
+                        }
+                      },
+                      "onerror": [
+                        {
+                          "id": 17,
+                          "module": "builtin:Resume",
+                          "version": 1,
+                          "parameters": {},
+                          "mapper": {
+                            "po_matched": false,
+                            "authorized_total": 0
+                          },
+                          "metadata": {
+                            "designer": {
+                              "x": 2700,
+                              "y": 40
+                            }
+                          }
+                        }
+                      ]
+                    },
+                    {
+                      "id": 18,
+                      "module": "util:SetVariables",
+                      "version": 1,
+                      "parameters": {},
+                      "mapper": {
+                        "scope": "roundtrip",
+                        "variables": [
+                          {
+                            "name": "math_valid",
+                            "value": "{{if(abs((15.subtotal + 15.tax) - 15.total) <= 0.02; true; false)}}"
+                          },
+                          {
+                            "name": "po_matched",
+                            "value": "{{if(abs(15.total - 16.data.authorized_total) <= (16.data.authorized_total * 0.01); true; false)}}"
+                          }
+                        ]
+                      },
+                      "metadata": {
+                        "designer": {
+                          "x": 3000,
+                          "y": -160
+                        }
+                      }
+                    },
+                    {
+                      "id": 19,
+                      "module": "builtin:BasicRouter",
+                      "version": 1,
+                      "mapper": null,
+                      "metadata": {
+                        "designer": {
+                          "x": 3300,
+                          "y": -160
+                        }
+                      },
+                      "routes": [
+                        {
+                          "flow": [
+                            {
+                              "id": 20,
+                              "module": "http:ActionSendData",
+                              "version": 3,
+                              "parameters": {
+                                "handleErrors": true
+                              },
+                              "filter": {
+                                "name": "Auto-Stage (<$1000 & Conf >= 0.90 & Valid)",
+                                "conditions": [
+                                  [
+                                    {
+                                      "a": "{{18.math_valid}}",
+                                      "b": true,
+                                      "o": "boolean:equal"
+                                    },
+                                    {
+                                      "a": "{{18.po_matched}}",
+                                      "b": true,
+                                      "o": "boolean:equal"
+                                    },
+                                    {
+                                      "a": "{{15.confidence}}",
+                                      "b": "0.9",
+                                      "o": "number:greaterOrEqual"
+                                    },
+                                    {
+                                      "a": "{{15.total}}",
+                                      "b": "1000",
+                                      "o": "number:less"
+                                    }
+                                  ]
+                                ]
+                              },
+                              "mapper": {
+                                "url": "{{$env.ERP_API_BASE_URL}}/ap-bills/upsert",
+                                "method": "post",
+                                "headers": [
+                                  {
+                                    "name": "Authorization",
+                                    "value": "Bearer {{$env.ERP_API_KEY}}"
+                                  },
+                                  {
+                                    "name": "X-Idempotency-Key",
+                                    "value": "{{4.idempotency_key}}"
+                                  },
+                                  {
+                                    "name": "Content-Type",
+                                    "value": "application/json"
+                                  }
+                                ],
+                                "bodyType": "raw",
+                                "contentType": "application/json",
+                                "data": "{\"idempotency_key\":\"{{4.idempotency_key}}\",\"vendor\":\"{{15.vendor_name}}\",\"total\":{{15.total}},\"mode\":\"AUTO_STAGE\"}"
+                              },
+                              "metadata": {
+                                "designer": {
+                                  "x": 3600,
+                                  "y": -340
+                                }
+                              },
+                              "onerror": [
+                                {
+                                  "id": 21,
+                                  "module": "builtin:Break",
+                                  "version": 1,
+                                  "parameters": {
+                                    "maxAttempts": 3,
+                                    "interval": 30
+                                  },
+                                  "mapper": {},
+                                  "metadata": {
+                                    "designer": {
+                                      "x": 3600,
+                                      "y": -180
+                                    }
+                                  }
+                                }
+                              ]
+                            },
+                            {
+                              "id": 22,
+                              "module": "datastore:AddRecord",
+                              "version": 1,
+                              "parameters": {
+                                "datastore": 1
+                              },
+                              "mapper": {
+                                "key": "{{4.idempotency_key}}",
+                                "decision": "AUTO_STAGE",
+                                "total": "{{15.total}}"
+                              },
+                              "metadata": {
+                                "designer": {
+                                  "x": 3900,
+                                  "y": -340
+                                }
+                              },
+                              "onerror": [
+                                {
+                                  "id": 23,
+                                  "module": "builtin:Ignore",
+                                  "version": 1,
+                                  "parameters": {},
+                                  "mapper": {},
+                                  "metadata": {
+                                    "designer": {
+                                      "x": 3900,
+                                      "y": -180
+                                    }
+                                  }
+                                }
+                              ]
+                            },
+                            {
+                              "id": 24,
+                              "module": "gateway:WebhookRespond",
+                              "version": 1,
+                              "parameters": {},
+                              "mapper": {
+                                "status": "200",
+                                "body": "{\"status\":\"auto_staged\",\"idempotency_key\":\"{{4.idempotency_key}}\"}"
+                              },
+                              "metadata": {
+                                "designer": {
+                                  "x": 4200,
+                                  "y": -340
+                                }
+                              }
+                            }
+                          ]
+                        },
+                        {
+                          "flow": [
+                            {
+                              "id": 25,
+                              "module": "http:ActionSendData",
+                              "version": 3,
+                              "parameters": {},
+                              "filter": {
+                                "name": "HITL Approval Gate (>=$1000 or Conf < 0.90)",
+                                "conditions": [
+                                  [
+                                    {
+                                      "a": "{{18.math_valid}}",
+                                      "b": true,
+                                      "o": "boolean:equal"
+                                    },
+                                    {
+                                      "a": "{{18.po_matched}}",
+                                      "b": true,
+                                      "o": "boolean:equal"
+                                    }
+                                  ]
+                                ]
+                              },
+                              "mapper": {
+                                "url": "{{$env.SLACK_FINANCE_HITL_WEBHOOK_URL}}",
+                                "method": "post",
+                                "bodyType": "raw",
+                                "contentType": "application/json",
+                                "data": "{\"text\":\"HITL CFO Approval Needed: {{15.vendor_name}} | ${{15.total}} | Conf: {{15.confidence}}\"}"
+                              },
+                              "metadata": {
+                                "designer": {
+                                  "x": 3600,
+                                  "y": -20
+                                }
+                              }
+                            },
+                            {
+                              "id": 26,
+                              "module": "gateway:WebhookRespond",
+                              "version": 1,
+                              "parameters": {},
+                              "mapper": {
+                                "status": "202",
+                                "body": "{\"status\":\"pending_hitl_approval\",\"idempotency_key\":\"{{4.idempotency_key}}\"}"
+                              },
+                              "metadata": {
+                                "designer": {
+                                  "x": 3900,
+                                  "y": -20
+                                }
+                              }
+                            }
+                          ]
+                        },
+                        {
+                          "flow": [
+                            {
+                              "id": 27,
+                              "module": "http:ActionSendData",
+                              "version": 3,
+                              "parameters": {},
+                              "filter": {
+                                "name": "Math or PO Discrepancy Quarantine",
+                                "conditions": [
+                                  [
+                                    {
+                                      "a": "{{18.math_valid}}",
+                                      "b": false,
+                                      "o": "boolean:equal"
+                                    }
+                                  ],
+                                  [
+                                    {
+                                      "a": "{{18.po_matched}}",
+                                      "b": false,
+                                      "o": "boolean:equal"
+                                    }
+                                  ]
+                                ]
+                              },
+                              "mapper": {
+                                "url": "{{$env.EMAIL_DRAFT_API_URL}}",
+                                "method": "post",
+                                "headers": [
+                                  {
+                                    "name": "Authorization",
+                                    "value": "Bearer {{$env.EMAIL_DRAFT_API_KEY}}"
+                                  }
+                                ],
+                                "bodyType": "raw",
+                                "contentType": "application/json",
+                                "data": "{\"vendor\":\"{{15.vendor_name}}\",\"invoice_number\":\"{{15.invoice_number}}\",\"status\":\"DISCREPANCY_DRAFT\"}"
+                              },
+                              "metadata": {
+                                "designer": {
+                                  "x": 3600,
+                                  "y": 240
+                                }
+                              }
+                            },
+                            {
+                              "id": 28,
+                              "module": "gateway:WebhookRespond",
+                              "version": 1,
+                              "parameters": {},
+                              "mapper": {
+                                "status": "202",
+                                "body": "{\"status\":\"discrepancy_quarantined\",\"idempotency_key\":\"{{4.idempotency_key}}\"}"
+                              },
+                              "metadata": {
+                                "designer": {
+                                  "x": 3900,
+                                  "y": 240
+                                }
+                              }
+                            }
+                          ]
+                        }
+                      ]
+                    }
+                  ]
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    }
+  ],
+  "metadata": {
+    "instant": true,
+    "version": 1,
+    "scenario": {
+      "roundtrips": 1,
+      "maxErrors": 3,
+      "autoCommit": true,
+      "autoCommitTriggerLast": true,
+      "sequential": false,
+      "confidential": false,
+      "dataloss": false,
+      "dlq": true
+    },
+    "designer": {
+      "orphans": []
+    }
+  }
+}

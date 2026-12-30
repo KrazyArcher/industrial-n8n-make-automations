@@ -1,0 +1,25 @@
+{
+  "channel": "whatsapp",
+  "customer_id": "alex.rivera@acmecorp.example",
+  "order_id": "",
+  "thread_id": "thr_9901",
+  "message": "How do I export a monthly VAT invoice from my billing portal?",
+  "simulated_context": {
+    "is_vip": false,
+    "order_verified": false,
+    "valid_doc_ids": [
+      "kb_billing_vat_01",
+      "kb_invoices_04"
+    ],
+    "intent": "FAQ",
+    "sentiment_score": 0.2,
+    "urgency": "LOW",
+    "vip_escalation_required": false,
+    "cited_doc_ids": [
+      "kb_billing_vat_01"
+    ],
+    "confidence": 0.94,
+    "promises_refund_or_credit": false
+  },
+  "expected_route": "AUTO_REPLY"
+}

@@ -1,0 +1,29 @@
+{
+  "correlation_id": "fin_evt_20261230_001",
+  "source_channel": "gmail_ap_inbox",
+  "vendor_name": "Northstar Cloud Infrastructure Ltd",
+  "po_number": "PO-2026-4410",
+  "invoice_number": "INV-88412",
+  "document_url": "https://storage.example.com/invoices/inv-88412.pdf",
+  "raw_text": "INVOICE INV-88412 PO-2026-4410 Northstar Cloud Infrastructure Ltd Line 1: Managed Kubernetes Cluster Qty 1 Unit $650.00 Line 2: Automated Backups Qty 1 Unit $120.00 Subtotal $770.00 Tax $77.00 Total $847.00 Due 2027-01-29",
+  "simulated_extraction": {
+    "line_items": [
+      {
+        "sku": "K8S-PRO",
+        "quantity": 1,
+        "unit_price": 650.0
+      },
+      {
+        "sku": "BKP-1TB",
+        "quantity": 1,
+        "unit_price": 120.0
+      }
+    ],
+    "subtotal": 770.0,
+    "tax": 77.0,
+    "total": 847.0,
+    "po_authorized_total": 847.0,
+    "confidence": 0.96
+  },
+  "expected_route": "AUTO_STAGE"
+}

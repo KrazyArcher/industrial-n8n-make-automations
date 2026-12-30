@@ -1,0 +1,675 @@
+{
+  "name": "02 - Production AI Support Triage, RAG Knowledge Engine & VIP Escalation",
+  "flow": [
+    {
+      "id": 1,
+      "module": "gateway:CustomWebHook",
+      "version": 1,
+      "parameters": {
+        "hook": 0,
+        "maxResults": 1
+      },
+      "mapper": {},
+      "metadata": {
+        "designer": {
+          "x": 0,
+          "y": 0
+        },
+        "notes": "Multi-channel support intake (Email / WhatsApp / Web Widget)."
+      }
+    },
+    {
+      "id": 2,
+      "module": "builtin:BasicRouter",
+      "version": 1,
+      "mapper": null,
+      "metadata": {
+        "designer": {
+          "x": 300,
+          "y": 0
+        }
+      },
+      "routes": [
+        {
+          "flow": [
+            {
+              "id": 3,
+              "module": "gateway:WebhookRespond",
+              "version": 1,
+              "parameters": {},
+              "filter": {
+                "name": "Unauthorized or Empty Message",
+                "conditions": [
+                  [
+                    {
+                      "a": "{{1.headers.`x-webhook-signature`}}",
+                      "b": "{{$env.SUPPORT_WEBHOOK_HMAC_SECRET}}",
+                      "o": "text:notequal"
+                    }
+                  ]
+                ]
+              },
+              "mapper": {
+                "status": "401",
+                "body": "{\"status\":\"blocked\",\"error\":\"unauthorized_hmac\"}"
+              },
+              "metadata": {
+                "designer": {
+                  "x": 600,
+                  "y": 240
+                }
+              }
+            }
+          ]
+        },
+        {
+          "flow": [
+            {
+              "id": 4,
+              "module": "util:SetVariables",
+              "version": 1,
+              "parameters": {},
+              "filter": {
+                "name": "Verified Clean Ticket",
+                "conditions": [
+                  [
+                    {
+                      "a": "{{1.headers.`x-webhook-signature`}}",
+                      "b": "{{$env.SUPPORT_WEBHOOK_HMAC_SECRET}}",
+                      "o": "text:equal"
+                    }
+                  ]
+                ]
+              },
+              "mapper": {
+                "scope": "roundtrip",
+                "variables": [
+                  {
+                    "name": "ticket_dedup_key",
+                    "value": "{{sha256(lower(1.channel) + '|' + lower(1.customer_id) + '|' + substring(1.message; 0; 180))}}"
+                  },
+                  {
+                    "name": "customer_id",
+                    "value": "{{lower(trim(1.customer_id))}}"
+                  }
+                ]
+              },
+              "metadata": {
+                "designer": {
+                  "x": 600,
+                  "y": -100
+                }
+              }
+            },
+            {
+              "id": 5,
+              "module": "datastore:SearchRecords",
+              "version": 1,
+              "parameters": {
+                "datastore": 0
+              },
+              "mapper": {
+                "key": "{{4.ticket_dedup_key}}"
+              },
+              "metadata": {
+                "designer": {
+                  "x": 900,
+                  "y": -100
+                }
+              },
+              "onerror": [
+                {
+                  "id": 6,
+                  "module": "builtin:Resume",
+                  "version": 1,
+                  "parameters": {},
+                  "mapper": {
+                    "key": null
+                  },
+                  "metadata": {
+                    "designer": {
+                      "x": 900,
+                      "y": 80
+                    }
+                  }
+                }
+              ]
+            },
+            {
+              "id": 7,
+              "module": "builtin:BasicRouter",
+              "version": 1,
+              "mapper": null,
+              "metadata": {
+                "designer": {
+                  "x": 1200,
+                  "y": -100
+                }
+              },
+              "routes": [
+                {
+                  "flow": [
+                    {
+                      "id": 8,
+                      "module": "gateway:WebhookRespond",
+                      "version": 1,
+                      "parameters": {},
+                      "filter": {
+                        "name": "Duplicate Ticket Blocked",
+                        "conditions": [
+                          [
+                            {
+                              "a": "{{5.key}}",
+                              "o": "exist"
+                            }
+                          ]
+                        ]
+                      },
+                      "mapper": {
+                        "status": "409",
+                        "body": "{\"status\":\"duplicate_ticket\",\"key\":\"{{4.ticket_dedup_key}}\"}"
+                      },
+                      "metadata": {
+                        "designer": {
+                          "x": 1500,
+                          "y": 140
+                        }
+                      }
+                    }
+                  ]
+                },
+                {
+                  "flow": [
+                    {
+                      "id": 9,
+                      "module": "http:ActionSendData",
+                      "version": 3,
+                      "parameters": {
+                        "handleErrors": true
+                      },
+                      "filter": {
+                        "name": "New Ticket -> Enrich Context",
+                        "conditions": [
+                          [
+                            {
+                              "a": "{{5.key}}",
+                              "o": "notexist"
+                            }
+                          ]
+                        ]
+                      },
+                      "mapper": {
+                        "url": "{{$env.SUPPORT_STATE_API_URL}}/memory/{{4.customer_id}}",
+                        "method": "get",
+                        "headers": [
+                          {
+                            "name": "Authorization",
+                            "value": "Bearer {{$env.SUPPORT_STATE_API_KEY}}"
+                          }
+                        ]
+                      },
+                      "metadata": {
+                        "designer": {
+                          "x": 1500,
+                          "y": -160
+                        }
+                      },
+                      "onerror": [
+                        {
+                          "id": 10,
+                          "module": "builtin:Resume",
+                          "version": 1,
+                          "parameters": {},
+                          "mapper": {
+                            "is_vip": false,
+                            "lifetime_value_usd": 0
+                          },
+                          "metadata": {
+                            "designer": {
+                              "x": 1500,
+                              "y": 40
+                            }
+                          }
+                        }
+                      ]
+                    },
+                    {
+                      "id": 11,
+                      "module": "http:ActionSendData",
+                      "version": 3,
+                      "parameters": {
+                        "handleErrors": true
+                      },
+                      "mapper": {
+                        "url": "{{$env.VECTOR_RAG_API_URL}}/query",
+                        "method": "post",
+                        "headers": [
+                          {
+                            "name": "Authorization",
+                            "value": "Bearer {{$env.VECTOR_RAG_API_KEY}}"
+                          },
+                          {
+                            "name": "Content-Type",
+                            "value": "application/json"
+                          }
+                        ],
+                        "bodyType": "raw",
+                        "contentType": "application/json",
+                        "data": "{\"query\":\"{{1.message}}\",\"top_k\":5,\"min_score\":0.78}"
+                      },
+                      "metadata": {
+                        "designer": {
+                          "x": 1800,
+                          "y": -160
+                        }
+                      },
+                      "onerror": [
+                        {
+                          "id": 12,
+                          "module": "builtin:Break",
+                          "version": 1,
+                          "parameters": {
+                            "maxAttempts": 3,
+                            "interval": 15
+                          },
+                          "mapper": {},
+                          "metadata": {
+                            "designer": {
+                              "x": 1800,
+                              "y": 40
+                            }
+                          }
+                        }
+                      ]
+                    },
+                    {
+                      "id": 13,
+                      "module": "http:ActionSendData",
+                      "version": 3,
+                      "parameters": {
+                        "handleErrors": true
+                      },
+                      "mapper": {
+                        "url": "{{$env.COMMERCE_API_URL}}/orders/verify?customer_id={{4.customer_id}}&order_id={{1.order_id}}",
+                        "method": "get",
+                        "headers": [
+                          {
+                            "name": "Authorization",
+                            "value": "Bearer {{$env.COMMERCE_API_KEY}}"
+                          }
+                        ]
+                      },
+                      "metadata": {
+                        "designer": {
+                          "x": 2100,
+                          "y": -160
+                        }
+                      },
+                      "onerror": [
+                        {
+                          "id": 14,
+                          "module": "builtin:Resume",
+                          "version": 1,
+                          "parameters": {},
+                          "mapper": {
+                            "verified": false,
+                            "status": "UNKNOWN"
+                          },
+                          "metadata": {
+                            "designer": {
+                              "x": 2100,
+                              "y": 40
+                            }
+                          }
+                        }
+                      ]
+                    },
+                    {
+                      "id": 15,
+                      "module": "http:ActionSendData",
+                      "version": 3,
+                      "parameters": {
+                        "handleErrors": true
+                      },
+                      "mapper": {
+                        "url": "https://api.openai.com/v1/chat/completions",
+                        "method": "post",
+                        "headers": [
+                          {
+                            "name": "Authorization",
+                            "value": "Bearer {{$env.OPENAI_API_KEY}}"
+                          },
+                          {
+                            "name": "Content-Type",
+                            "value": "application/json"
+                          }
+                        ],
+                        "bodyType": "raw",
+                        "contentType": "application/json",
+                        "data": "{\"model\":\"gpt-4o-mini\",\"response_format\":{\"type\":\"json_object\"},\"messages\":[{\"role\":\"system\",\"content\":\"Classify intent (FAQ|ORDER_STATUS|REFUND_BILLING|TECHNICAL_BUG|LEGAL_CHURN), sentiment_score (-1..1), confidence (0..1), grounded (boolean), and reply_text strictly from provided RAG chunks.\"},{\"role\":\"user\",\"content\":\"Message: {{1.message}} | RAG: {{11.data}} | Order: {{13.data}}\"}]}"
+                      },
+                      "metadata": {
+                        "designer": {
+                          "x": 2400,
+                          "y": -160
+                        }
+                      },
+                      "onerror": [
+                        {
+                          "id": 16,
+                          "module": "http:ActionSendData",
+                          "version": 3,
+                          "parameters": {},
+                          "mapper": {
+                            "url": "{{$env.DLQ_OPS_WEBHOOK_URL}}",
+                            "method": "post",
+                            "bodyType": "raw",
+                            "contentType": "application/json",
+                            "data": "{\"severity\":\"CRITICAL\",\"scenario\":\"02_ai_support_rag\",\"ticket_dedup_key\":\"{{4.ticket_dedup_key}}\"}"
+                          },
+                          "metadata": {
+                            "designer": {
+                              "x": 2400,
+                              "y": 40
+                            }
+                          }
+                        },
+                        {
+                          "id": 17,
+                          "module": "builtin:Break",
+                          "version": 1,
+                          "parameters": {
+                            "maxAttempts": 3,
+                            "interval": 30
+                          },
+                          "mapper": {},
+                          "metadata": {
+                            "designer": {
+                              "x": 2400,
+                              "y": 200
+                            }
+                          }
+                        }
+                      ]
+                    },
+                    {
+                      "id": 18,
+                      "module": "json:ParseJSON",
+                      "version": 1,
+                      "parameters": {},
+                      "mapper": {
+                        "json": "{{15.data.choices[1].message.content}}"
+                      },
+                      "metadata": {
+                        "designer": {
+                          "x": 2700,
+                          "y": -160
+                        }
+                      }
+                    },
+                    {
+                      "id": 19,
+                      "module": "builtin:BasicRouter",
+                      "version": 1,
+                      "mapper": null,
+                      "metadata": {
+                        "designer": {
+                          "x": 3000,
+                          "y": -160
+                        }
+                      },
+                      "routes": [
+                        {
+                          "flow": [
+                            {
+                              "id": 20,
+                              "module": "http:ActionSendData",
+                              "version": 3,
+                              "parameters": {},
+                              "filter": {
+                                "name": "Safe Grounded FAQ Auto-Reply",
+                                "conditions": [
+                                  [
+                                    {
+                                      "a": "{{18.intent}}",
+                                      "b": "FAQ",
+                                      "o": "text:equal"
+                                    },
+                                    {
+                                      "a": "{{18.grounded}}",
+                                      "b": true,
+                                      "o": "boolean:equal"
+                                    },
+                                    {
+                                      "a": "{{18.confidence}}",
+                                      "b": "0.88",
+                                      "o": "number:greaterOrEqual"
+                                    }
+                                  ]
+                                ]
+                              },
+                              "mapper": {
+                                "url": "{{$env.OMNICHANNEL_REPLY_API_URL}}",
+                                "method": "post",
+                                "headers": [
+                                  {
+                                    "name": "Authorization",
+                                    "value": "Bearer {{$env.OMNICHANNEL_REPLY_API_KEY}}"
+                                  }
+                                ],
+                                "bodyType": "raw",
+                                "contentType": "application/json",
+                                "data": "{\"customer_id\":\"{{4.customer_id}}\",\"reply_text\":\"{{18.reply_text}}\",\"mode\":\"AUTO_REPLY\"}"
+                              },
+                              "metadata": {
+                                "designer": {
+                                  "x": 3300,
+                                  "y": -320
+                                }
+                              }
+                            },
+                            {
+                              "id": 21,
+                              "module": "http:ActionSendData",
+                              "version": 3,
+                              "parameters": {
+                                "handleErrors": true
+                              },
+                              "mapper": {
+                                "url": "{{$env.SUPPORT_STATE_API_URL}}/telemetry",
+                                "method": "post",
+                                "bodyType": "raw",
+                                "contentType": "application/json",
+                                "data": "{\"ticket_dedup_key\":\"{{4.ticket_dedup_key}}\",\"action\":\"AUTO_REPLY\"}"
+                              },
+                              "metadata": {
+                                "designer": {
+                                  "x": 3600,
+                                  "y": -320
+                                }
+                              },
+                              "onerror": [
+                                {
+                                  "id": 22,
+                                  "module": "builtin:Ignore",
+                                  "version": 1,
+                                  "parameters": {},
+                                  "mapper": {},
+                                  "metadata": {
+                                    "designer": {
+                                      "x": 3600,
+                                      "y": -160
+                                    }
+                                  }
+                                }
+                              ]
+                            },
+                            {
+                              "id": 23,
+                              "module": "gateway:WebhookRespond",
+                              "version": 1,
+                              "parameters": {},
+                              "mapper": {
+                                "status": "200",
+                                "body": "{\"status\":\"auto_replied\",\"key\":\"{{4.ticket_dedup_key}}\"}"
+                              },
+                              "metadata": {
+                                "designer": {
+                                  "x": 3900,
+                                  "y": -320
+                                }
+                              }
+                            }
+                          ]
+                        },
+                        {
+                          "flow": [
+                            {
+                              "id": 24,
+                              "module": "http:ActionSendData",
+                              "version": 3,
+                              "parameters": {},
+                              "filter": {
+                                "name": "VIP / Refund / Negative Sentiment Escalation",
+                                "conditions": [
+                                  [
+                                    {
+                                      "a": "{{18.intent}}",
+                                      "b": "REFUND_BILLING",
+                                      "o": "text:equal"
+                                    }
+                                  ],
+                                  [
+                                    {
+                                      "a": "{{18.intent}}",
+                                      "b": "LEGAL_CHURN",
+                                      "o": "text:equal"
+                                    }
+                                  ],
+                                  [
+                                    {
+                                      "a": "{{18.sentiment_score}}",
+                                      "b": "-0.25",
+                                      "o": "number:less"
+                                    }
+                                  ]
+                                ]
+                              },
+                              "mapper": {
+                                "url": "{{$env.SLACK_VIP_SUPPORT_WEBHOOK_URL}}",
+                                "method": "post",
+                                "bodyType": "raw",
+                                "contentType": "application/json",
+                                "data": "{\"text\":\"VIP ESCALATION ({{18.intent}}) | Customer: {{4.customer_id}} | Draft: {{18.reply_text}}\"}"
+                              },
+                              "metadata": {
+                                "designer": {
+                                  "x": 3300,
+                                  "y": -20
+                                }
+                              }
+                            },
+                            {
+                              "id": 25,
+                              "module": "gateway:WebhookRespond",
+                              "version": 1,
+                              "parameters": {},
+                              "mapper": {
+                                "status": "202",
+                                "body": "{\"status\":\"vip_escalated_hitl\",\"key\":\"{{4.ticket_dedup_key}}\"}"
+                              },
+                              "metadata": {
+                                "designer": {
+                                  "x": 3600,
+                                  "y": -20
+                                }
+                              }
+                            }
+                          ]
+                        },
+                        {
+                          "flow": [
+                            {
+                              "id": 26,
+                              "module": "http:ActionSendData",
+                              "version": 3,
+                              "parameters": {},
+                              "filter": {
+                                "name": "Helpdesk Draft Queue Fallback",
+                                "conditions": [
+                                  [
+                                    {
+                                      "a": "{{18.confidence}}",
+                                      "b": "0.88",
+                                      "o": "number:less"
+                                    }
+                                  ]
+                                ]
+                              },
+                              "mapper": {
+                                "url": "{{$env.HELPDESK_API_URL}}/tickets",
+                                "method": "post",
+                                "headers": [
+                                  {
+                                    "name": "Authorization",
+                                    "value": "Bearer {{$env.HELPDESK_API_KEY}}"
+                                  }
+                                ],
+                                "bodyType": "raw",
+                                "contentType": "application/json",
+                                "data": "{\"customer_id\":\"{{4.customer_id}}\",\"draft\":\"{{18.reply_text}}\",\"status\":\"NEEDS_AGENT_REVIEW\"}"
+                              },
+                              "metadata": {
+                                "designer": {
+                                  "x": 3300,
+                                  "y": 240
+                                }
+                              }
+                            },
+                            {
+                              "id": 27,
+                              "module": "gateway:WebhookRespond",
+                              "version": 1,
+                              "parameters": {},
+                              "mapper": {
+                                "status": "202",
+                                "body": "{\"status\":\"queued_with_draft\",\"key\":\"{{4.ticket_dedup_key}}\"}"
+                              },
+                              "metadata": {
+                                "designer": {
+                                  "x": 3600,
+                                  "y": 240
+                                }
+                              }
+                            }
+                          ]
+                        }
+                      ]
+                    }
+                  ]
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    }
+  ],
+  "metadata": {
+    "instant": true,
+    "version": 1,
+    "scenario": {
+      "roundtrips": 1,
+      "maxErrors": 3,
+      "autoCommit": true,
+      "autoCommitTriggerLast": true,
+      "sequential": false,
+      "confidential": false,
+      "dataloss": false,
+      "dlq": true
+    },
+    "designer": {
+      "orphans": []
+    }
+  }
+}

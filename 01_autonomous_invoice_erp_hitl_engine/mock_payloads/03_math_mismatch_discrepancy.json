@@ -1,0 +1,24 @@
+{
+  "correlation_id": "fin_evt_20261230_003",
+  "source_channel": "vendor_portal_webhook",
+  "vendor_name": "Vanguard Office Supplies",
+  "po_number": "PO-2026-4501",
+  "invoice_number": "INV-77105",
+  "document_url": "https://storage.example.com/invoices/inv-77105.pdf",
+  "raw_text": "INVOICE INV-77105 PO-2026-4501 Line 1: Standing Desks Qty 2 Unit $400.00 Subtotal $800.00 Tax $64.00 Total $964.00 (Math error +$100)",
+  "simulated_extraction": {
+    "line_items": [
+      {
+        "sku": "DSK-STD",
+        "quantity": 2,
+        "unit_price": 400.0
+      }
+    ],
+    "subtotal": 800.0,
+    "tax": 64.0,
+    "total": 964.0,
+    "po_authorized_total": 864.0,
+    "confidence": 0.93
+  },
+  "expected_route": "DISCREPANCY"
+}

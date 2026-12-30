@@ -1,0 +1,16 @@
+{
+  "company_name": "Clearstack SaaS Analytics",
+  "domain": "clearstack-demo.example",
+  "business_type": "SoftwareApplication",
+  "contact_name": "Priya Patel",
+  "contact_email": "priya@clearstack-demo.example",
+  "crm_account_id": "hs_acct_90415",
+  "simulated_swarm": {
+    "seo_score": 94,
+    "geo_score": 90,
+    "critical_issues": 0,
+    "confidence": 0.91,
+    "has_placeholder": false
+  },
+  "expected_route": "NURTURE_CRM_ONLY"
+}
