@@ -1,0 +1,202 @@
+{
+  "name": "03 - Automated B2B Lead Audit, SEO & AI-Search (GEO) Proposal Factory",
+  "nodes": [
+    {
+      "parameters": {
+        "httpMethod": "POST",
+        "path": "seo-geo-audit-factory",
+        "responseMode": "responseNode",
+        "options": {}
+      },
+      "id": "node-audit-webhook",
+      "name": "DomainBatchTrigger",
+      "type": "n8n-nodes-base.webhook",
+      "typeVersion": 2,
+      "position": [220, 300],
+      "webhookId": "seo-geo-audit-factory"
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "https://api.apify.com/v2/acts/krazyarcher~reckonseo-auditor/run-sync-get-dataset-items",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "Authorization",
+              "value": "={{ 'Bearer ' + $env.APIFY_TOKEN }}"
+            },
+            {
+              "name": "Content-Type",
+              "value": "application/json"
+            }
+          ]
+        },
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify({ startUrls: [{ url: $json.body?.domain || $json.domain || 'https://example.com' }] }) }}",
+        "options": {
+          "timeout": 60000
+        }
+      },
+      "id": "node-apify-seo",
+      "name": "RunApifySeoAuditor",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [460, 200],
+      "retryOnFail": true,
+      "maxTries": 2
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "https://api.apify.com/v2/acts/krazyarcher~reckongeo-generator/run-sync-get-dataset-items",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "Authorization",
+              "value": "={{ 'Bearer ' + $env.APIFY_TOKEN }}"
+            },
+            {
+              "name": "Content-Type",
+              "value": "application/json"
+            }
+          ]
+        },
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify({ url: $('DomainBatchTrigger').first().json.body?.domain || $('DomainBatchTrigger').first().json.domain || 'https://example.com' }) }}",
+        "options": {
+          "timeout": 60000
+        }
+      },
+      "id": "node-apify-geo",
+      "name": "RunApifyGeoGenerator",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [700, 200],
+      "retryOnFail": true,
+      "maxTries": 2
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "https://api.openai.com/v1/chat/completions",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "Authorization",
+              "value": "={{ 'Bearer ' + $env.OPENAI_API_KEY }}"
+            },
+            {
+              "name": "Content-Type",
+              "value": "application/json"
+            }
+          ]
+        },
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify({ model: 'gpt-4o-mini', messages: [ { role: 'system', content: 'Write a concise B2B executive ROI audit brief highlighting technical SEO gaps, missing llms.txt, and JSON-LD schema opportunities.' }, { role: 'user', content: JSON.stringify({ seo: $('RunApifySeoAuditor').first().json, geo: $json }) } ] }) }}",
+        "options": {
+          "timeout": 20000
+        }
+      },
+      "id": "node-llm-brief",
+      "name": "GenerateExecutiveRoiBrief",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [940, 200],
+      "retryOnFail": true,
+      "maxTries": 2
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "={{ $env.SLACK_DEAL_CARD_WEBHOOK_URL }}",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify({ text: 'New B2B SEO + GEO Audit Brief Ready:\\n' + ($json.choices?.[0]?.message?.content || 'Audit completed') }) }}",
+        "options": {}
+      },
+      "id": "node-slack-deal",
+      "name": "PostSlackDealCard",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [1180, 200]
+    },
+    {
+      "parameters": {
+        "respondWith": "json",
+        "responseBody": "={{ JSON.stringify({ status: 'completed', brief: $('GenerateExecutiveRoiBrief').first().json.choices?.[0]?.message?.content || '' }) }}",
+        "options": {
+          "responseCode": 200
+        }
+      },
+      "id": "node-audit-respond",
+      "name": "RespondWithAuditBrief",
+      "type": "n8n-nodes-base.respondToWebhook",
+      "typeVersion": 1.1,
+      "position": [1420, 200]
+    },
+    {
+      "parameters": {},
+      "id": "node-audit-dlq-trigger",
+      "name": "DeadLetterErrorTrigger",
+      "type": "n8n-nodes-base.errorTrigger",
+      "typeVersion": 1,
+      "position": [220, 560]
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "={{ $env.DLQ_OPS_WEBHOOK_URL }}",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify({ severity: 'CRITICAL', workflow: $workflow.name, execution_id: $execution.id, error: $json.execution?.error?.message || 'Audit factory error', ops_contact: 'ops@yourdomain.com' }) }}",
+        "options": {}
+      },
+      "id": "node-audit-dlq-alert",
+      "name": "SendDeadLetterAlert",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [460, 560]
+    }
+  ],
+  "connections": {
+    "DomainBatchTrigger": {
+      "main": [
+        [{ "node": "RunApifySeoAuditor", "type": "main", "index": 0 }]
+      ]
+    },
+    "RunApifySeoAuditor": {
+      "main": [
+        [{ "node": "RunApifyGeoGenerator", "type": "main", "index": 0 }]
+      ]
+    },
+    "RunApifyGeoGenerator": {
+      "main": [
+        [{ "node": "GenerateExecutiveRoiBrief", "type": "main", "index": 0 }]
+      ]
+    },
+    "GenerateExecutiveRoiBrief": {
+      "main": [
+        [{ "node": "PostSlackDealCard", "type": "main", "index": 0 }]
+      ]
+    },
+    "PostSlackDealCard": {
+      "main": [
+        [{ "node": "RespondWithAuditBrief", "type": "main", "index": 0 }]
+      ]
+    },
+    "DeadLetterErrorTrigger": {
+      "main": [
+        [{ "node": "SendDeadLetterAlert", "type": "main", "index": 0 }]
+      ]
+    }
+  },
+  "settings": {
+    "executionOrder": "v1"
+  }
+}

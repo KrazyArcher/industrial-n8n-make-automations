@@ -1,0 +1,185 @@
+{
+  "name": "02 - Idempotent Order-to-Fulfillment & Failed-Payment Recovery Engine",
+  "nodes": [
+    {
+      "parameters": {
+        "httpMethod": "POST",
+        "path": "commerce-events-intake",
+        "responseMode": "responseNode",
+        "options": {}
+      },
+      "id": "node-commerce-webhook",
+      "name": "CommerceWebhook",
+      "type": "n8n-nodes-base.webhook",
+      "typeVersion": 2,
+      "position": [220, 300],
+      "webhookId": "commerce-events-intake"
+    },
+    {
+      "parameters": {
+        "jsCode": "const crypto = require('crypto');\nconst headers = $input.first().json.headers || {};\nconst body = $input.first().json.body || $input.first().json;\nconst secret = $env.COMMERCE_WEBHOOK_SECRET || 'replace-with-commerce-secret';\nconst provided = headers['x-commerce-secret'] || headers['X-Commerce-Secret'] || '';\n\nif (provided !== secret) {\n  return [{ json: { authorized: false } }];\n}\n\nconst eventId = String(body.id || body.event_id || '');\nconst eventType = String(body.type || body.topic || 'unknown');\nconst orderId = String(body.data?.object?.id || body.order_id || 'unknown');\nconst customerEmail = String(body.data?.object?.customer_email || body.email || 'ops@yourdomain.com');\nconst amountCents = Number(body.data?.object?.amount_due || body.data?.object?.amount_total || 0);\n\nconst idempotencyKey = crypto\n  .createHash('sha256')\n  .update(`${eventId}|${eventType}|${orderId}`)\n  .digest('hex');\n\nreturn [{\n  json: {\n    authorized: true,\n    event_id: eventId,\n    event_type: eventType,\n    order_id: orderId,\n    customer_email: customerEmail,\n    amount_cents: amountCents,\n    idempotency_key: idempotencyKey\n  }\n}];"
+      },
+      "id": "node-idempotency-guard",
+      "name": "BuildIdempotencyKey",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [440, 300]
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict"
+          },
+          "conditions": [
+            {
+              "id": "cond-paid",
+              "leftValue": "={{ $json.event_type }}",
+              "rightValue": "invoice.payment_failed",
+              "operator": {
+                "type": "string",
+                "operation": "equals"
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "id": "node-route-event",
+      "name": "IsPaymentFailed",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2,
+      "position": [680, 300]
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "={{ $env.DUNNING_WEBHOOK_URL }}",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "X-Idempotency-Key",
+              "value": "={{ $json.idempotency_key }}"
+            }
+          ]
+        },
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify({ action: 'start_3step_dunning', order_id: $json.order_id, customer_email: $json.customer_email, amount_cents: $json.amount_cents }) }}",
+        "options": {}
+      },
+      "id": "node-dunning-recovery",
+      "name": "TriggerSmartDunning",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [940, 180],
+      "retryOnFail": true,
+      "maxTries": 3,
+      "waitBetweenTries": 2000
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "={{ $env.FULFILLMENT_ERP_WEBHOOK_URL }}",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "X-Idempotency-Key",
+              "value": "={{ $json.idempotency_key }}"
+            }
+          ]
+        },
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify({ action: 'fulfill_and_invoice', order_id: $json.order_id, customer_email: $json.customer_email, amount_cents: $json.amount_cents }) }}",
+        "options": {}
+      },
+      "id": "node-fulfillment-sync",
+      "name": "SyncFulfillmentErp",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [940, 420],
+      "retryOnFail": true,
+      "maxTries": 3,
+      "waitBetweenTries": 2000
+    },
+    {
+      "parameters": {
+        "respondWith": "json",
+        "responseBody": "={{ JSON.stringify({ status: 'processed', idempotency_key: $('BuildIdempotencyKey').first().json.idempotency_key }) }}",
+        "options": {
+          "responseCode": 200
+        }
+      },
+      "id": "node-respond-ok",
+      "name": "Respond200Ok",
+      "type": "n8n-nodes-base.respondToWebhook",
+      "typeVersion": 1.1,
+      "position": [1200, 300]
+    },
+    {
+      "parameters": {},
+      "id": "node-commerce-dlq-trigger",
+      "name": "DeadLetterErrorTrigger",
+      "type": "n8n-nodes-base.errorTrigger",
+      "typeVersion": 1,
+      "position": [220, 620]
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "={{ $env.DLQ_OPS_WEBHOOK_URL }}",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify({ severity: 'CRITICAL', workflow: $workflow.name, execution_id: $execution.id, error: $json.execution?.error?.message || 'Commerce sync failure', ops_contact: 'ops@yourdomain.com' }) }}",
+        "options": {}
+      },
+      "id": "node-commerce-dlq-log",
+      "name": "LogToDeadLetterQueue",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [460, 620]
+    }
+  ],
+  "connections": {
+    "CommerceWebhook": {
+      "main": [
+        [{ "node": "BuildIdempotencyKey", "type": "main", "index": 0 }]
+      ]
+    },
+    "BuildIdempotencyKey": {
+      "main": [
+        [{ "node": "IsPaymentFailed", "type": "main", "index": 0 }]
+      ]
+    },
+    "IsPaymentFailed": {
+      "main": [
+        [{ "node": "TriggerSmartDunning", "type": "main", "index": 0 }],
+        [{ "node": "SyncFulfillmentErp", "type": "main", "index": 0 }]
+      ]
+    },
+    "TriggerSmartDunning": {
+      "main": [
+        [{ "node": "Respond200Ok", "type": "main", "index": 0 }]
+      ]
+    },
+    "SyncFulfillmentErp": {
+      "main": [
+        [{ "node": "Respond200Ok", "type": "main", "index": 0 }]
+      ]
+    },
+    "DeadLetterErrorTrigger": {
+      "main": [
+        [{ "node": "LogToDeadLetterQueue", "type": "main", "index": 0 }]
+      ]
+    }
+  },
+  "settings": {
+    "executionOrder": "v1"
+  }
+}

@@ -1,0 +1,174 @@
+{
+  "name": "01 - Industrial AI Speed-to-Lead & Multi-Channel Qualification Engine",
+  "flow": [
+    {
+      "id": 1,
+      "module": "gateway:CustomWebHook",
+      "version": 1,
+      "parameters": {
+        "hook": 0,
+        "maxResults": 1
+      },
+      "mapper": {},
+      "metadata": {
+        "designer": { "x": 0, "y": 0 },
+        "notes": "Signed lead intake webhook. Expects x-webhook-secret header."
+      }
+    },
+    {
+      "id": 2,
+      "module": "builtin:BasicRouter",
+      "version": 1,
+      "mapper": null,
+      "metadata": {
+        "designer": { "x": 300, "y": 0 }
+      },
+      "routes": [
+        {
+          "flow": [
+            {
+              "id": 3,
+              "module": "util:SetVariables",
+              "version": 1,
+              "parameters": {},
+              "filter": {
+                "name": "Valid Webhook Secret",
+                "conditions": [
+                  [
+                    {
+                      "a": "{{1.headers.`x-webhook-secret`}}",
+                      "b": "{{$env.WEBHOOK_SECRET}}",
+                      "o": "text:equal"
+                    }
+                  ]
+                ]
+              },
+              "mapper": {
+                "variables": [
+                  {
+                    "name": "dedup_hash",
+                    "value": "{{sha256(lower(1.email) + '|' + 1.phone + '|' + formatDate(now; 'YYYY-MM-DD'))}}"
+                  },
+                  {
+                    "name": "lead_email",
+                    "value": "{{lower(trim(1.email))}}"
+                  }
+                ],
+                "scope": "roundtrip"
+              },
+              "metadata": {
+                "designer": { "x": 600, "y": -100 }
+              }
+            },
+            {
+              "id": 4,
+              "module": "http:ActionSendData",
+              "version": 3,
+              "parameters": {
+                "handleErrors": true
+              },
+              "mapper": {
+                "url": "https://api.openai.com/v1/chat/completions",
+                "method": "post",
+                "headers": [
+                  { "name": "Authorization", "value": "Bearer {{$env.OPENAI_API_KEY}}" },
+                  { "name": "Content-Type", "value": "application/json" }
+                ],
+                "bodyType": "raw",
+                "contentType": "application/json",
+                "data": "{\"model\":\"gpt-4o-mini\",\"response_format\":{\"type\":\"json_object\"},\"messages\":[{\"role\":\"system\",\"content\":\"Classify lead intent as HOT, WARM, or COLD with 0-100 score.\"},{\"role\":\"user\",\"content\":\"{{1.name}} - {{1.message}}\"}]}"
+              },
+              "metadata": {
+                "designer": { "x": 900, "y": -100 }
+              },
+              "onerror": [
+                {
+                  "id": 7,
+                  "module": "http:ActionSendData",
+                  "version": 3,
+                  "parameters": {},
+                  "mapper": {
+                    "url": "{{$env.DLQ_OPS_WEBHOOK_URL}}",
+                    "method": "post",
+                    "bodyType": "raw",
+                    "contentType": "application/json",
+                    "data": "{\"severity\":\"CRITICAL\",\"scenario\":\"01_ai_speed_to_lead\",\"contact\":\"ops@yourdomain.com\",\"dedup_hash\":\"{{3.dedup_hash}}\"}"
+                  },
+                  "metadata": {
+                    "designer": { "x": 900, "y": 150 }
+                  }
+                }
+              ]
+            },
+            {
+              "id": 5,
+              "module": "http:ActionSendData",
+              "version": 3,
+              "parameters": {},
+              "mapper": {
+                "url": "{{$env.CRM_UPSERT_WEBHOOK_URL}}",
+                "method": "post",
+                "headers": [
+                  { "name": "Authorization", "value": "Bearer {{$env.CRM_API_KEY}}" },
+                  { "name": "X-Idempotency-Key", "value": "{{3.dedup_hash}}" }
+                ],
+                "bodyType": "raw",
+                "contentType": "application/json",
+                "data": "{\"dedup_hash\":\"{{3.dedup_hash}}\",\"email\":\"{{3.lead_email}}\",\"llm_response\":{{4.data}}}"
+              },
+              "metadata": {
+                "designer": { "x": 1200, "y": -100 }
+              }
+            }
+          ]
+        },
+        {
+          "flow": [
+            {
+              "id": 6,
+              "module": "gateway:WebhookRespond",
+              "version": 1,
+              "parameters": {},
+              "filter": {
+                "name": "Unauthorized Fallback",
+                "conditions": [
+                  [
+                    {
+                      "a": "{{1.headers.`x-webhook-secret`}}",
+                      "b": "{{$env.WEBHOOK_SECRET}}",
+                      "o": "text:notequal"
+                    }
+                  ]
+                ]
+              },
+              "mapper": {
+                "status": "401",
+                "body": "{\"status\":\"error\",\"message\":\"Unauthorized\"}"
+              },
+              "metadata": {
+                "designer": { "x": 600, "y": 200 }
+              }
+            }
+          ]
+        }
+      ]
+    }
+  ],
+  "metadata": {
+    "instant": true,
+    "version": 1,
+    "scenario": {
+      "roundtrips": 1,
+      "maxErrors": 3,
+      "autoCommit": true,
+      "autoCommitTriggerLast": true,
+      "sequential": false,
+      "confidential": false,
+      "dataloss": false,
+      "dlq": true
+    },
+    "designer": {
+      "orphans": []
+    }
+  }
+}

@@ -1,0 +1,175 @@
+{
+  "name": "02 - Idempotent Order-to-Fulfillment & Failed-Payment Recovery Engine",
+  "flow": [
+    {
+      "id": 1,
+      "module": "gateway:CustomWebHook",
+      "version": 1,
+      "parameters": {
+        "hook": 0,
+        "maxResults": 1
+      },
+      "mapper": {},
+      "metadata": {
+        "designer": { "x": 0, "y": 0 },
+        "notes": "Stripe/Shopify event intake webhook."
+      }
+    },
+    {
+      "id": 2,
+      "module": "util:SetVariables",
+      "version": 1,
+      "parameters": {},
+      "mapper": {
+        "variables": [
+          {
+            "name": "idempotency_key",
+            "value": "{{sha256(1.id + '|' + 1.type + '|' + 1.order_id)}}"
+          }
+        ],
+        "scope": "roundtrip"
+      },
+      "metadata": {
+        "designer": { "x": 280, "y": 0 }
+      }
+    },
+    {
+      "id": 3,
+      "module": "builtin:BasicRouter",
+      "version": 1,
+      "mapper": null,
+      "metadata": {
+        "designer": { "x": 560, "y": 0 }
+      },
+      "routes": [
+        {
+          "flow": [
+            {
+              "id": 4,
+              "module": "http:ActionSendData",
+              "version": 3,
+              "parameters": {
+                "handleErrors": true
+              },
+              "filter": {
+                "name": "Order Paid Route",
+                "conditions": [
+                  [
+                    {
+                      "a": "{{1.type}}",
+                      "b": "checkout.session.completed",
+                      "o": "text:equal"
+                    }
+                  ]
+                ]
+              },
+              "mapper": {
+                "url": "{{$env.FULFILLMENT_ERP_WEBHOOK_URL}}",
+                "method": "post",
+                "headers": [
+                  { "name": "X-Idempotency-Key", "value": "{{2.idempotency_key}}" }
+                ],
+                "bodyType": "raw",
+                "contentType": "application/json",
+                "data": "{\"action\":\"fulfill_and_invoice\",\"order_id\":\"{{1.order_id}}\",\"idempotency_key\":\"{{2.idempotency_key}}\"}"
+              },
+              "metadata": {
+                "designer": { "x": 860, "y": -120 }
+              },
+              "onerror": [
+                {
+                  "id": 6,
+                  "module": "http:ActionSendData",
+                  "version": 3,
+                  "parameters": {},
+                  "mapper": {
+                    "url": "{{$env.DLQ_OPS_WEBHOOK_URL}}",
+                    "method": "post",
+                    "bodyType": "raw",
+                    "contentType": "application/json",
+                    "data": "{\"severity\":\"CRITICAL\",\"route\":\"fulfillment\",\"idempotency_key\":\"{{2.idempotency_key}}\",\"ops\":\"ops@yourdomain.com\"}"
+                  },
+                  "metadata": {
+                    "designer": { "x": 860, "y": 40 }
+                  }
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "flow": [
+            {
+              "id": 5,
+              "module": "http:ActionSendData",
+              "version": 3,
+              "parameters": {
+                "handleErrors": true
+              },
+              "filter": {
+                "name": "Payment Failed Dunning Route",
+                "conditions": [
+                  [
+                    {
+                      "a": "{{1.type}}",
+                      "b": "invoice.payment_failed",
+                      "o": "text:equal"
+                    }
+                  ]
+                ]
+              },
+              "mapper": {
+                "url": "{{$env.DUNNING_WEBHOOK_URL}}",
+                "method": "post",
+                "headers": [
+                  { "name": "X-Idempotency-Key", "value": "{{2.idempotency_key}}" }
+                ],
+                "bodyType": "raw",
+                "contentType": "application/json",
+                "data": "{\"action\":\"start_3step_dunning\",\"order_id\":\"{{1.order_id}}\",\"email\":\"{{1.customer_email}}\"}"
+              },
+              "metadata": {
+                "designer": { "x": 860, "y": 220 }
+              },
+              "onerror": [
+                {
+                  "id": 7,
+                  "module": "http:ActionSendData",
+                  "version": 3,
+                  "parameters": {},
+                  "mapper": {
+                    "url": "{{$env.DLQ_OPS_WEBHOOK_URL}}",
+                    "method": "post",
+                    "bodyType": "raw",
+                    "contentType": "application/json",
+                    "data": "{\"severity\":\"CRITICAL\",\"route\":\"dunning\",\"idempotency_key\":\"{{2.idempotency_key}}\",\"ops\":\"ops@yourdomain.com\"}"
+                  },
+                  "metadata": {
+                    "designer": { "x": 860, "y": 380 }
+                  }
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    }
+  ],
+  "metadata": {
+    "instant": true,
+    "version": 1,
+    "scenario": {
+      "roundtrips": 1,
+      "maxErrors": 3,
+      "autoCommit": true,
+      "autoCommitTriggerLast": true,
+      "sequential": true,
+      "confidential": false,
+      "dataloss": false,
+      "dlq": true
+    },
+    "designer": {
+      "orphans": []
+    }
+  }
+}

@@ -1,0 +1,152 @@
+{
+  "name": "03 - Automated B2B Lead Audit, SEO & AI-Search (GEO) Proposal Factory",
+  "flow": [
+    {
+      "id": 1,
+      "module": "gateway:CustomWebHook",
+      "version": 1,
+      "parameters": {
+        "hook": 0,
+        "maxResults": 1
+      },
+      "mapper": {},
+      "metadata": {
+        "designer": { "x": 0, "y": 0 },
+        "notes": "Receives target prospect domain from CRM, Form, or Google Sheet."
+      }
+    },
+    {
+      "id": 2,
+      "module": "http:ActionSendData",
+      "version": 3,
+      "parameters": {
+        "handleErrors": true
+      },
+      "mapper": {
+        "url": "https://api.apify.com/v2/acts/krazyarcher~reckonseo-auditor/run-sync-get-dataset-items",
+        "method": "post",
+        "headers": [
+          { "name": "Authorization", "value": "Bearer {{$env.APIFY_TOKEN}}" },
+          { "name": "Content-Type", "value": "application/json" }
+        ],
+        "bodyType": "raw",
+        "contentType": "application/json",
+        "data": "{\"startUrls\":[{\"url\":\"{{1.domain}}\"}]}"
+      },
+      "metadata": {
+        "designer": { "x": 300, "y": 0 }
+      },
+      "onerror": [
+        {
+          "id": 6,
+          "module": "http:ActionSendData",
+          "version": 3,
+          "parameters": {},
+          "mapper": {
+            "url": "{{$env.DLQ_OPS_WEBHOOK_URL}}",
+            "method": "post",
+            "bodyType": "raw",
+            "contentType": "application/json",
+            "data": "{\"severity\":\"CRITICAL\",\"step\":\"apify_seo_auditor\",\"domain\":\"{{1.domain}}\",\"ops\":\"ops@yourdomain.com\"}"
+          },
+          "metadata": {
+            "designer": { "x": 300, "y": 220 }
+          }
+        }
+      ]
+    },
+    {
+      "id": 3,
+      "module": "http:ActionSendData",
+      "version": 3,
+      "parameters": {
+        "handleErrors": true
+      },
+      "mapper": {
+        "url": "https://api.apify.com/v2/acts/krazyarcher~reckongeo-generator/run-sync-get-dataset-items",
+        "method": "post",
+        "headers": [
+          { "name": "Authorization", "value": "Bearer {{$env.APIFY_TOKEN}}" },
+          { "name": "Content-Type", "value": "application/json" }
+        ],
+        "bodyType": "raw",
+        "contentType": "application/json",
+        "data": "{\"url\":\"{{1.domain}}\"}"
+      },
+      "metadata": {
+        "designer": { "x": 600, "y": 0 }
+      },
+      "onerror": [
+        {
+          "id": 7,
+          "module": "http:ActionSendData",
+          "version": 3,
+          "parameters": {},
+          "mapper": {
+            "url": "{{$env.DLQ_OPS_WEBHOOK_URL}}",
+            "method": "post",
+            "bodyType": "raw",
+            "contentType": "application/json",
+            "data": "{\"severity\":\"CRITICAL\",\"step\":\"apify_geo_generator\",\"domain\":\"{{1.domain}}\",\"ops\":\"ops@yourdomain.com\"}"
+          },
+          "metadata": {
+            "designer": { "x": 600, "y": 220 }
+          }
+        }
+      ]
+    },
+    {
+      "id": 4,
+      "module": "http:ActionSendData",
+      "version": 3,
+      "parameters": {},
+      "mapper": {
+        "url": "https://api.openai.com/v1/chat/completions",
+        "method": "post",
+        "headers": [
+          { "name": "Authorization", "value": "Bearer {{$env.OPENAI_API_KEY}}" },
+          { "name": "Content-Type", "value": "application/json" }
+        ],
+        "bodyType": "raw",
+        "contentType": "application/json",
+        "data": "{\"model\":\"gpt-4o-mini\",\"messages\":[{\"role\":\"system\",\"content\":\"Write a concise B2B executive ROI audit brief covering SEO gaps, llms.txt, and JSON-LD schema.\"},{\"role\":\"user\",\"content\":\"Domain: {{1.domain}}\"}]}"
+      },
+      "metadata": {
+        "designer": { "x": 900, "y": 0 }
+      }
+    },
+    {
+      "id": 5,
+      "module": "http:ActionSendData",
+      "version": 3,
+      "parameters": {},
+      "mapper": {
+        "url": "{{$env.SLACK_DEAL_CARD_WEBHOOK_URL}}",
+        "method": "post",
+        "bodyType": "raw",
+        "contentType": "application/json",
+        "data": "{\"text\":\"B2B SEO + GEO Audit Brief Ready for {{1.domain}}\"}"
+      },
+      "metadata": {
+        "designer": { "x": 1200, "y": 0 }
+      }
+    }
+  ],
+  "metadata": {
+    "instant": true,
+    "version": 1,
+    "scenario": {
+      "roundtrips": 1,
+      "maxErrors": 3,
+      "autoCommit": true,
+      "autoCommitTriggerLast": true,
+      "sequential": false,
+      "confidential": false,
+      "dataloss": false,
+      "dlq": true
+    },
+    "designer": {
+      "orphans": []
+    }
+  }
+}
